@@ -85,14 +85,14 @@ def test_a_package_needs_both_signatures(service: Service, offline: None) -> Non
         servers.propose_registration("echo", "It passed its tests", ["pi"])
     servers.test("echo")
     second = servers.propose_registration("echo", "It passed its tests", ["pi"])
-    assert servers.names("pi") == []
+    assert servers.names("pi") == {}
     approve(service, second)
-    assert servers.names("pi") == ["echo"]
-    assert servers.names("claude-code") == []
+    assert servers.names("pi") == {"echo": 1}
+    assert servers.names("claude-code") == {}
     assert service.verify() == []
     # Taking back the download permission also ends the use.
     service.decide(first, "revoke", PASSPHRASE, service.proposal(first)["content_hash"])
-    assert servers.names("pi") == []
+    assert servers.names("pi") == {}
 
 
 def test_a_rejected_package_can_be_asked_about_again(service: Service, offline: None) -> None:
@@ -117,7 +117,7 @@ def test_remove_rollback_and_revoke(service: Service, offline: None) -> None:
     assert servers._active("words")["source"]["code"] == CODE
     gone = servers.remove("words", "Nobody needs it now")
     approve(service, gone)
-    assert servers.names("pi") == []
+    assert servers.names("pi") == {}
     with pytest.raises(ValueError, match="No approved server"):
         servers.run("words")
     service.decide(gone, "revoke", PASSPHRASE, service.proposal(gone)["content_hash"])

@@ -463,7 +463,7 @@ class Service:
         rows = self._evidence(conn, list(ids))
         missing = set(ids) - {e.id for e in rows}
         if not ids or missing:
-            raise ValueError(f"Evidence that was really recorded is required. Not found: {', '.join(sorted(missing)) or 'none given'}.")
+            raise ValueError(f"Evidence takes only ids of recorded failures (E-...), from review_past_failures. Not recorded: {', '.join(sorted(missing)) or 'none given'}. Notes belong in the reason, and a server's test result is attached by itself.")
         return rows
 
     def _check_content(self, conn: psycopg.Connection[dict[str, Any]], content: dict[str, Any]) -> None:

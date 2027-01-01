@@ -10,7 +10,7 @@ from psycopg.types.json import Jsonb
 from aef.core.redact import redact
 from aef.core.reflection import engine
 from aef.core.skills.rules import ACTIONS, active_versions, check_tests, difference, parse_skill, verdict
-from aef.schemas import digest
+from aef.schemas import MAX_REASON, digest
 from aef.telemetry import traced
 
 if TYPE_CHECKING:
@@ -151,8 +151,8 @@ class Skills:
     def _propose(self, action: str, text: str, tests: list[dict[str, Any]], reason: str, evidence: list[str], dependencies: list[str], author: str) -> str:
         fields = parse_skill(text)
         reason = redact(" ".join(reason.split()))
-        if not 10 <= len(reason) <= 600:
-            raise ValueError("The reason must have 10 to 600 characters.")
+        if not 10 <= len(reason) <= MAX_REASON:
+            raise ValueError(f"The reason must have 10 to {MAX_REASON} characters. It has {len(reason)}.")
         if len(dependencies) > 20 or any(not 0 < len(d) <= 100 for d in dependencies):
             raise ValueError("Name at most 20 dependencies, each with at most 100 characters.")
         name = fields["name"]

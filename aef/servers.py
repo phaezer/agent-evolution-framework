@@ -9,6 +9,7 @@ import secrets
 import signal
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -21,7 +22,7 @@ from aef.adapters.registry import ADAPTERS, adapter
 from aef.core.mcp.rules import HOSTS, active_servers, check_calls, check_name, check_permissions, check_source, hidden, next_version
 from aef.core.redact import redact
 from aef.relay import Relay, serve
-from aef.schemas import digest
+from aef.schemas import MAX_REASON, digest
 from aef.telemetry import traced
 
 if TYPE_CHECKING:
@@ -37,10 +38,10 @@ def forbidden(home: Path) -> tuple[Path, ...]:
     return (home.resolve(), *((Path.home() / name).resolve() for name in PRIVATE), Path("/etc").resolve(), Path("/var/run").resolve(), Path("/usr"), Path("/bin"), Path("/app"), Path("/proc"), Path("/sys"), Path("/dev"))
 
 
-def _reason(text: str) -> str:
+def _reason(text: str, what: str = "reason") -> str:
     text = redact(" ".join(text.split()))
-    if not 10 <= len(text) <= 600:
-        raise ValueError("The reason must have 10 to 600 characters.")
+    if not 10 <= len(text) <= MAX_REASON:
+        raise ValueError(f"The {what} must have 10 to {MAX_REASON} characters. It has {len(text)}.")
     return text
 
 
@@ -119,7 +120,7 @@ class Servers:
                     "arguments": _arguments(arguments or []),
                     "calls": calls,
                     "reason": _reason(reason),
-                    "alternatives": _reason(alternatives),
+                    "alternatives": _reason(alternatives, "text about alternatives"),
                     "evidence": sorted({e.id for e in rows}),
                     "approval_level": 3,
                     "author": author,
@@ -141,7 +142,7 @@ class Servers:
         check_source(source)
         check_calls(calls)
         check_permissions(permissions or NOTHING, forbidden(self.service.home))
-        why = _reason(why_not_existing)
+        why = _reason(why_not_existing, "text in why_not_existing")
         with self.service.connect() as conn:
             if not conn.execute("SELECT 1 FROM audit WHERE record->>'action' = 'servers searched' LIMIT 1").fetchone():
                 raise ValueError("Look for an existing server with discover_mcp first.")
@@ -150,7 +151,7 @@ class Servers:
         self.drafts.mkdir(mode=0o700, exist_ok=True)
         draft = {"server": name, "source": source, "permissions": permissions or NOTHING, "arguments": _arguments(arguments or []), "calls": calls, "install": None, "alternatives": why}
         (self.drafts / f"{name}.json").write_text(json.dumps(draft, indent=2))
-        return {"server": name, "status": "draft", "next": "test_mcp_server"}
+        return {"server": name, "status": "draft", "next": f'test_mcp_server({{"name": "{name}"}})'}
 
     def draft(self, name: str) -> dict[str, Any]:
         """What a test would try: our own draft, or the package the owner allowed last."""
@@ -196,25 +197,43 @@ class Servers:
             raise ValueError("The stored test result was altered. Test the server again.")
         return {"id": row["id"], **row["record"]} if row else None
 
-    @traced
-    def start_test(self, name: str) -> dict[str, Any]:
-        """Start a test in the background, or return the result of the last one for this exact draft."""
-        draft = self.draft(name)
+    def _test_state(self, draft: dict[str, Any]) -> dict[str, Any] | None:
+        """Running, finished, failed, or None when this exact draft was not tested."""
         try:
             with self._lock():
                 pass
         except ValueError:
-            return {"status": "running", "log": self._log()}
+            return {"status": "running", "log": self._log(), "next": "Call this again. It waits for the result."}
         if done := self.last_build(draft):
-            return {"status": "finished", **{key: done[key] for key in ("id", "passed", "runs", "vulnerabilities", "inspection", "warnings")}, "tools": [t["name"] for t in done["tools"]]}
+            again = "Correct the code or calls with create_mcp_server, then test again."
+            if draft["install"]:
+                again = "It cannot be registered yet, and testing again gives the same result. If the calls were wrong, file propose_mcp_installation again with calls that fit the tools and answers shown here. The owner has to approve that."
+            after = f'propose_mcp_registration({{"name": "{draft["server"]}", "hosts": [...], "reason": "..."}})' if done["passed"] else again
+            return {"status": "finished", **{key: done[key] for key in ("id", "passed", "runs", "vulnerabilities", "inspection", "warnings")}, "tools": [t["name"] for t in done["tools"]], "next": after}
         failed = self.service.home / "mcp-test.json"
         last = json.loads(failed.read_text()) if failed.exists() else {}
         if last.get("draft") == digest(draft) and last.get("error"):
             failed.unlink()
             return {"status": "failed", "error": last["error"], "next": "Fix it, or call this again to retry."}
+        return None
+
+    @traced
+    def start_test(self, name: str, wait: float = 0) -> dict[str, Any]:
+        """Test in the background and wait up to `wait` seconds, or return the last result for this exact draft."""
+        draft = self.draft(name)
+        until = time.monotonic() + wait
+        while (state := self._test_state(draft)) and state["status"] == "running" and time.monotonic() < until:
+            time.sleep(0.5)
+        if state:
+            return state
         with open(self.service.home / "mcp-test.log", "w") as log:
-            subprocess.Popen([sys.executable, "-m", "aef", "server", "test", name], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env={**os.environ, "AEF_HOME": str(self.service.home)})
-        return {"status": "started", "next": "Call test_mcp_server again in about a minute to read the result."}
+            test = subprocess.Popen([sys.executable, "-m", "aef", "server", "test", name], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env={**os.environ, "AEF_HOME": str(self.service.home)})
+        try:
+            # Waits on the process, not on the lock: looking at the lock could take it from the test as it starts.
+            test.wait(max(0.0, until - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            return {"status": "running", "next": "Call this again. It waits for the result."}
+        return self._test_state(draft) or {"status": "failed", "error": self._log(), "next": "Call this again to retry."}
 
     def note_failure(self, name: str, error: str) -> None:
         (self.service.home / "mcp-test.json").write_text(json.dumps({"draft": digest(self.draft(name)), "error": redact(error)[:1000]}))
@@ -302,8 +321,8 @@ class Servers:
             for n, s in active_servers(trust).items()
         ]
 
-    def names(self, host: str) -> list[str]:
-        return [name for name, s in active_servers(self._trust()).items() if host in s["hosts"]]
+    def names(self, host: str) -> dict[str, int]:
+        return {name: s["server_version"] for name, s in active_servers(self._trust()).items() if host in s["hosts"]}
 
     def performance(self, name: str, trust: Trust | None = None) -> dict[str, Any]:
         current = self._active(name, trust)

@@ -1,32 +1,66 @@
 // Connects Pi to the framework: fitting notes before a task, and the session read after it.
 // Try it for one run:  pi -e "$(aef extension)"
-import { existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 // The `aef` of the same install: a virtual environment or pipx first, then a source checkout, then PATH.
 const here = dirname(fileURLToPath(import.meta.url));
 const beside = ["../../../../../../bin/aef", "../../../.venv/bin/aef"].map((path) => resolve(here, path)).find((path) => existsSync(path));
 const program = process.env.AEF_BIN ?? beside ?? "aef";
 
-// Said outright, because pi-mcp-adapter hides the tools of extensions behind its one `mcp` tool, where a search for a task does not find them.
+// Said outright, because pi-mcp-adapter hides the tools of extensions, and what they take, behind its one `mcp` tool.
 const GUIDE = `## Agent Evolution Framework
-The MCP server "aef" is how you gain abilities here. When the user wants an MCP server or a skill found, tested, installed, changed or removed, use its tools, not a web search, a package manager or an edit of MCP settings:
-- MCP servers: discover_mcp, evaluate_mcp, propose_mcp_installation, create_mcp_server, test_mcp_server, propose_mcp_registration, remove_mcp
-- Skills: search_skills, create_skill, test_skill, modify_skill
-- Repeated failures: review_past_failures, identify_capability_gap
-To propose means to file it with these tools. Only then can the owner see and approve it on the review page. Servers the owner approved are named aef-NAME.
-If these tools are not in your tool list, reach them through the \`mcp\` tool: mcp({ server: "aef" }) lists them, and mcp({ server: "aef-NAME" }) lists those of an approved server.`;
+The MCP server "aef" is how you gain abilities here. When the user wants an MCP server or a skill found, tested, installed, changed or removed, use its tools, not a web search, a package manager or an edit of MCP settings. To propose means to file it with these tools. Only the owner approves, on the review page, which opens by itself.
+
+A new MCP server, in this order (? means optional):
+1. discover_mcp({ query }): one or two words
+2. evaluate_mcp({ registry: "npm" | "pypi", identifier, version? }): registry and identifier come from "packages" in step 1, not from the server's name
+3. propose_mcp_installation({ name, registry, identifier, version?, calls: [{ tool, arguments, expect }], reason, alternatives, permissions?: { network, folders: [{ path, write }], secrets: [NAME] } }): name is a short name you choose. calls are part of what the owner approves, so a wrong guess costs another approval: read the real tool names and inputs in the README of the repository from step 2 first. expect is a short text that is surely in a right answer, such as a field name or a value you passed in. alternatives says what else you looked at
+4. After approval, test_mcp_server({ name }): waits for the result. If it says running, call it again, without sleeping
+5. propose_mcp_registration({ name, hosts: ["pi"], reason }): the test result is attached by itself
+After the second approval the server is ready at the user's next message as aef-NAME. No restart is needed.
+To write one yourself: create_mcp_server({ name, code, calls, why_not_existing, requirements?, permissions? }), then steps 4 and 5. To stop one: remove_mcp({ name, reason }).
+
+- reason, alternatives and why_not_existing take 10 to 1000 characters each.
+- evidence takes only ids of recorded failures (E-...) from review_past_failures. For servers, leave it out when there is none. Your own notes go in reason.
+- Skills: search_skills, create_skill, test_skill, modify_skill. Repeated failures: review_past_failures, identify_capability_gap.
+- If these tools are not in your tool list, reach them through the \`mcp\` tool: mcp({ server: "aef" }) lists them, mcp({ describe: TOOL, server: "aef" }) shows what one takes.`;
+
+// pi-mcp-adapter takes the place of Pi's own MCP support. It ignores `exposure` and warns about it at every start.
+// Read from the file, because Pi does not give out its settings while extensions load.
+function adapted(): boolean {
+  try {
+    return JSON.parse(readFileSync(join(getAgentDir(), "settings.json"), "utf8")).extensions?.includes("-builtin:mcp") === true;
+  } catch {
+    return false;
+  }
+}
 
 export default function (pi: ExtensionAPI) {
-  pi.registerMcpServer("aef", { command: program, args: ["mcp"], exposure: "direct" });
+  const shown = adapted() ? {} : ({ exposure: "direct" } as const);
+  // Registered here, not at session_start, so that it is connected before the first message.
+  pi.registerMcpServer("aef", { command: program, args: ["mcp"], ...shown });
 
   // Only servers the owner signed. `aef server run` checks the signature again when one starts and on every call.
-  pi.on("session_start", async () => {
+  const servers = new Map<string, string>();
+  const refresh = async () => {
     const found = await pi.exec(program, ["server", "names", "--host", "pi"], { timeout: 5000 }).catch(() => undefined);
-    for (const name of found?.code === 0 ? found.stdout.split("\n").filter(Boolean) : []) pi.registerMcpServer(`aef-${name}`, { command: program, args: ["server", "run", name], exposure: "direct" });
-  });
+    if (found?.code !== 0) return;
+    const now = new Map(found.stdout.split("\n").filter(Boolean).map((line) => line.split(" ") as [string, string]));
+    for (const [name, version] of servers) {
+      if (now.get(name) === version) continue;
+      pi.unregisterMcpServer(`aef-${name}`);
+      servers.delete(name);
+    }
+    for (const [name, version] of now) {
+      if (servers.has(name)) continue;
+      pi.registerMcpServer(`aef-${name}`, { command: program, args: ["server", "run", name], description: `Approved by the owner, version ${version}`, ...shown });
+      servers.set(name, version);
+    }
+  };
+  pi.on("session_start", refresh);
 
   // Only skills whose files are exactly what the owner signed. No answer means no skills.
   pi.on("resources_discover", async () => {
@@ -35,10 +69,16 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("before_agent_start", async (event) => {
-    const systemPrompt = `${event.systemPrompt}\n\n${GUIDE}`;
-    if (!event.prompt?.trim()) return { systemPrompt };
     // Memory is a help, never a blocker: a failure or a slow answer leaves the prompt as it was.
-    const found = await pi.exec(program, ["recall", "--host", "pi", "--", event.prompt.slice(0, 4000)], { timeout: 5000 }).catch(() => undefined);
+    const [found] = await Promise.all([
+      event.prompt?.trim() ? pi.exec(program, ["recall", "--host", "pi", "--", event.prompt.slice(0, 4000)], { timeout: 5000 }).catch(() => undefined) : undefined,
+      refresh(),
+    ]);
+    const names = [...servers.keys()].map((name) => `aef-${name}`);
+    const ready = names.length
+      ? `\nApproved servers right now: ${names.join(", ")}. Any other aef- server named earlier is gone. Look up what a tool takes before its first use: mcp({ connect: "aef-NAME" }) lists the tools, then mcp({ describe: TOOL, server: "aef-NAME" }).`
+      : "\nApproved servers right now: none. Any aef- server named earlier in this conversation is gone.";
+    const systemPrompt = `${event.systemPrompt}\n\n${GUIDE}${ready}`;
     const notes = found?.code === 0 ? found.stdout.trim() : "";
     return notes ? { systemPrompt, message: { customType: "aef-notes", content: notes, display: true } } : { systemPrompt };
   });

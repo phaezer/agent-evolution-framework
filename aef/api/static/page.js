@@ -156,7 +156,7 @@ function card(p, hasKey) {
 
 const WORDS = {
   "mcp-install": "This exact version may be downloaded, built and tried in a closed container. Your agent cannot use it until you approve a second time.",
-  mcp: "Your agent can use these tools from its next session, with exactly the permissions shown. Revoking stops them at the next call.",
+  mcp: "Your agent can use these tools, in Pi from your next message and in Claude Code from its next session, with exactly the permissions shown. Revoking stops them at the next call.",
   skill: "This exact text goes into use in your next session. Revoking brings back the version before it.",
   improvement: "This allows work on the idea. Nothing is installed or changed.",
   knowledge: "From now on the agent is told this as approved knowledge.",

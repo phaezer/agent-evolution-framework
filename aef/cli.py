@@ -112,7 +112,7 @@ def parser() -> argparse.ArgumentParser:
     stop.add_argument("--reason", required=True)
     outside = sub.add_parser("server", help="find, test, run and remove MCP servers").add_subparsers(dest="action", required=True)
     outside.add_parser("list", help="servers in use, and how their calls went")
-    names = outside.add_parser("names", help="print the servers a host may start")
+    names = outside.add_parser("names", help="print the servers a host may start, each with its version")
     names.add_argument("--host", choices=list(ADAPTERS), required=True)
     find = outside.add_parser("find", help="search the public registry")
     find.add_argument("query")
@@ -189,7 +189,7 @@ def _server(args: argparse.Namespace, service: Service) -> int:
         case "list":
             _show(servers.list())
         case "names":
-            print("\n".join(servers.names(args.host)))
+            print("\n".join(f"{name} {version}" for name, version in servers.names(args.host).items()))
         case "find":
             _show(servers.discover(args.query))
         case "check":

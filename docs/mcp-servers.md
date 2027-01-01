@@ -17,7 +17,7 @@ flowchart LR
 
 1. **Find.** `discover_mcp` searches the public registry. `evaluate_mcp` checks the last release, license, repository, dependencies and known security holes (OSV). Nothing is downloaded.
 2. **First signature.** Names one package, its exact version and its checksums. A server the agent writes itself skips this step, because you see all of its code.
-3. **Test.** The server is built into a Docker image. Python packages install from wheels only and npm install scripts are off, so no package code runs while the build has network. Every package is checked for known holes, the server's own code is searched for risky parts, and its tools are called.
+3. **Test.** The server is built into a Docker image. Python packages install from wheels only and npm install scripts are off, so no package code runs while the build has network. Every package is checked for known holes, the server's own code is searched for risky parts, and its tools are called. The test calls are part of the first signature, so correcting them needs a new one.
 4. **Second signature.** Covers the image, every tool description, the permissions and the hosts. Any change needs a new signature.
 5. **Use.** Hosts start `aef server run <name>`, never the server itself.
 
@@ -44,7 +44,7 @@ Images stay in Docker, so that going back works. List them with `docker images '
 
 ## Hosts
 
-- **Pi**: the extension asks for the approved servers at every start. Nothing is stored in Pi.
+- **Pi**: the extension asks for the approved servers at every start and again at each message, so an approval, an update or a removal counts from your next message, without a restart. Nothing is stored in Pi.
 - **Claude Code**: approving runs `claude mcp add` for your user, and revoking runs `claude mcp remove`. Only entries named `aef-...` that belong to this data folder are touched.
 
 ## Limits
@@ -58,4 +58,4 @@ Images stay in Docker, so that going back works. List them with `docker images '
 
 ## With pi-mcp-adapter
 
-`pi-mcp-adapter` replaces Pi's built-in MCP support and keeps the tools of extensions behind its `mcp` tool. The Pi extension therefore names the framework's tools in the system prompt and says how to reach them, so the agent uses them with or without the adapter.
+`pi-mcp-adapter` replaces Pi's built-in MCP support and keeps the tools of extensions behind its `mcp` tool. The Pi extension therefore names the framework's tools in the system prompt and says how to reach them, so the agent uses them with or without the adapter. It also leaves out the `exposure` setting when Pi's settings turn off `builtin:mcp`, because the adapter does not use it and would warn at every start.

@@ -12,10 +12,13 @@ from pydantic import BaseModel, Field
 
 from aef.core.governance.decisions import IntegrityError
 from aef.core.reflection.engine import priority
+from aef.schemas import MAX_REASON
 from aef.service import Service
 from aef.trial import running, start_trial
 
 Evidence = Annotated[list[str], Field(description="Evidence ids (E-...) from review_past_failures", min_length=1, max_length=500)]
+Related = Annotated[list[str] | None, Field(description="Only ids (E-...) of recorded failures this would solve. Leave it out when there is none. Notes belong in reason, and the test result is attached by itself", max_length=500)]
+Reason = Annotated[str, Field(description=f"10 to {MAX_REASON} characters")]
 Limit = Annotated[int, Field(ge=1, le=100)]
 
 
@@ -171,7 +174,7 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
 
     @server.tool()
     @_explained
-    def prune_memory(memories: list[str], reason: str) -> dict[str, Any]:
+    def prune_memory(memories: list[str], reason: Reason) -> dict[str, Any]:
         """Propose to stop using memories. They stay stored, and nothing changes until the owner approves."""
         return waiting(service.propose_prune(memories, reason))
 
@@ -195,13 +198,13 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
 
     @server.tool()
     @_explained
-    def create_skill(text: SkillText, tests: SkillTests, reason: str, evidence: Evidence, dependencies: list[str] | None = None) -> dict[str, Any]:
+    def create_skill(text: SkillText, tests: SkillTests, reason: Reason, evidence: Evidence, dependencies: list[str] | None = None) -> dict[str, Any]:
         """Draft a new skill for a failure seen in two or more sessions. It is not used until the owner approves it."""
         return {"id": service.skills.create(text, [t.model_dump() for t in tests], reason, evidence, dependencies), "status": "draft, waiting for the owner. Test it with test_skill. The review page opens when the test ends"}
 
     @server.tool()
     @_explained
-    def modify_skill(text: SkillText, reason: str, tests: SkillTests | None = None, evidence: list[str] | None = None, dependencies: list[str] | None = None) -> dict[str, Any]:
+    def modify_skill(text: SkillText, reason: Reason, tests: SkillTests | None = None, evidence: list[str] | None = None, dependencies: list[str] | None = None) -> dict[str, Any]:
         """Draft a new version of a skill in use. Without tests it keeps the ones it has."""
         made = service.skills.modify(text, reason, [t.model_dump() for t in tests] if tests else None, evidence, dependencies)
         return {"id": made, "status": "draft, waiting for the owner. Test it with test_skill. The review page opens when the test ends"}
@@ -220,13 +223,13 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
 
     @server.tool()
     @_explained
-    def rollback_skill(name: str, version: int, reason: str) -> dict[str, Any]:
+    def rollback_skill(name: str, version: int, reason: Reason) -> dict[str, Any]:
         """Propose going back to an earlier approved version. Nothing changes until the owner approves."""
         return waiting(service.skills.rollback(name, version, reason))
 
     @server.tool()
     @_explained
-    def deprecate_skill(name: str, reason: str) -> dict[str, Any]:
+    def deprecate_skill(name: str, reason: Reason) -> dict[str, Any]:
         """Propose to stop using a skill. Nothing changes until the owner approves."""
         return waiting(service.skills.deprecate(name, reason))
 
@@ -245,18 +248,18 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
     @server.tool()
     @_explained
     def propose_mcp_installation(
-        name: ServerName, registry: Literal["pypi", "npm"], identifier: str, calls: Calls, reason: str, alternatives: Annotated[str, Field(description="What else you looked at, and why this one")], version: str | None = None,
-        permissions: Permissions | None = None, arguments: list[str] | None = None, evidence: list[str] | None = None,
+        name: ServerName, registry: Literal["pypi", "npm"], identifier: str, calls: Calls, reason: Reason, alternatives: Annotated[str, Field(description=f"What else you looked at, and why this one. 10 to {MAX_REASON} characters")], version: str | None = None,
+        permissions: Permissions | None = None, arguments: list[str] | None = None, evidence: Related = None,
     ) -> dict[str, Any]:
         """Ask the owner to let one exact package be downloaded and tried in a container. It does not put the server in use."""
         made = service.servers.propose_install(name, registry, identifier, [c.model_dump() for c in calls], reason, alternatives, version, permissions.model_dump() if permissions else None, arguments, evidence)
-        return waiting(made, ". After approval: test_mcp_server")
+        return waiting(made, f'. After approval: test_mcp_server({{"name": "{name}"}})')
 
     @server.tool()
     @_explained
     def create_mcp_server(
         name: ServerName, code: Annotated[str, Field(description="One Python file that serves MCP on stdio, for example with mcp.server.MCPServer and server.run('stdio')")], calls: Calls,
-        why_not_existing: Annotated[str, Field(description="What discover_mcp found, and why none of it fits")], requirements: Annotated[list[str] | None, Field(description="Python packages as name==version")] = None, permissions: Permissions | None = None, arguments: list[str] | None = None,
+        why_not_existing: Annotated[str, Field(description=f"What discover_mcp found, and why none of it fits. 10 to {MAX_REASON} characters")], requirements: Annotated[list[str] | None, Field(description="Python packages as name==version")] = None, permissions: Permissions | None = None, arguments: list[str] | None = None,
     ) -> dict[str, Any]:
         """Draft a server of your own, or replace your draft. Only for what no existing server does. It is not used until the owner approves it."""
         return service.servers.create(name, code, [c.model_dump() for c in calls], why_not_existing, requirements, permissions.model_dump() if permissions else None, arguments)
@@ -264,18 +267,18 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
     @server.tool()
     @_explained
     def test_mcp_server(name: ServerName) -> dict[str, Any]:
-        """Build a draft or an allowed package, scan it and try its tools in a locked container. The first call starts it, later calls read the result."""
-        return service.servers.start_test(name)
+        """Build a draft or an allowed package, scan it and try its tools in a locked container. Waits up to 45 seconds. When it says running, call it again."""
+        return service.servers.start_test(name, wait=45)
 
     @server.tool()
     @_explained
-    def propose_mcp_registration(name: ServerName, reason: str, hosts: Hosts, evidence: list[str] | None = None) -> dict[str, Any]:
+    def propose_mcp_registration(name: ServerName, reason: Reason, hosts: Hosts, evidence: Related = None) -> dict[str, Any]:
         """Ask the owner to put the tested server in use, exactly as it was tested."""
-        return waiting(service.servers.propose_registration(name, reason, list(hosts), evidence))
+        return waiting(service.servers.propose_registration(name, reason, list(hosts), evidence), f". After approval Pi has it at the user's next message as aef-{name}, without a restart. Claude Code has it in its next session")
 
     @server.tool()
     @_explained
-    def remove_mcp(name: ServerName, reason: str) -> dict[str, Any]:
+    def remove_mcp(name: ServerName, reason: Reason) -> dict[str, Any]:
         """Propose to stop using a server. Nothing changes until the owner approves."""
         return waiting(service.servers.remove(name, reason))
 

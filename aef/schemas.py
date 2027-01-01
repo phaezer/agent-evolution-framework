@@ -7,6 +7,8 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+MAX_REASON = 1000
+
 
 def canonical(value: Any) -> str:
     """One spelling per value, so equal content always has an equal hash."""
