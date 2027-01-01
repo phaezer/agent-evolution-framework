@@ -83,7 +83,18 @@ class Servers:
 
     @traced
     def propose_install(
-        self, name: str, registry: str, identifier: str, calls: list[dict[str, Any]], reason: str, alternatives: str, version: str | None = None, permissions: dict[str, Any] | None = None, arguments: list[str] | None = None, evidence: list[str] | None = None, author: str = "agent"
+        self,
+        name: str,
+        registry: str,
+        identifier: str,
+        calls: list[dict[str, Any]],
+        reason: str,
+        alternatives: str,
+        version: str | None = None,
+        permissions: dict[str, Any] | None = None,
+        arguments: list[str] | None = None,
+        evidence: list[str] | None = None,
+        author: str = "agent",
     ) -> str:
         check_name(name)
         if self._own_draft(name):
@@ -256,7 +267,10 @@ class Servers:
         with self.service.connect() as conn:
             trust = self.service.trust(conn)
             current = self._active(name, trust)
-            old = next((t["content"] for t in trust.values() if t["status"] == "approved" and t["content"]["kind"] == "mcp" and t["content"]["server"] == name and t["content"]["server_version"] == version and t["content"]["action"] != "remove"), None)
+            old = next(
+                (t["content"] for t in trust.values() if t["status"] == "approved" and t["content"]["kind"] == "mcp" and t["content"]["server"] == name and t["content"]["server_version"] == version and t["content"]["action"] != "remove"),
+                None,
+            )
             if old is None or version >= current["server_version"]:
                 raise ValueError(f"{name} has no earlier approved version {version}.")
             keep = ("source", "permissions", "arguments", "install", "alternatives", "image", "command", "tools", "packages", "vulnerabilities", "inspection", "warnings", "runs", "tested_with_network", "build", "hosts", "evidence")
@@ -275,7 +289,16 @@ class Servers:
     def list(self) -> list[dict[str, Any]]:
         trust = self._trust()
         return [
-            {"name": n, "version": s["server_version"], "hosts": s["hosts"], "permissions": s["permissions"], "tools": [t["name"] for t in s["tools"]], "proposal": s["proposal"], "missing_secrets": sorted(set(s["permissions"]["secrets"]) - set(self._secrets())), "performance": self.performance(n, trust)}
+            {
+                "name": n,
+                "version": s["server_version"],
+                "hosts": s["hosts"],
+                "permissions": s["permissions"],
+                "tools": [t["name"] for t in s["tools"]],
+                "proposal": s["proposal"],
+                "missing_secrets": sorted(set(s["permissions"]["secrets"]) - set(self._secrets())),
+                "performance": self.performance(n, trust),
+            }
             for n, s in active_servers(trust).items()
         ]
 
