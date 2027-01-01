@@ -1,0 +1,80 @@
+site_name: Agent Evolution Framework
+site_url: https://phaezer.github.io/agent-evolution-framework/
+site_description: Find the failures your coding agent repeats, and approve the fixes.
+repo_url: https://github.com/phaezer/agent-evolution-framework
+repo_name: phaezer/agent-evolution-framework
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  font: false # no fonts from Google
+  icon:
+    logo: material/sync
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+      toggle: { icon: material/weather-night, name: Use dark colours }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: teal
+      toggle: { icon: material/weather-sunny, name: Use light colours }
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - content.code.copy
+    - content.action.edit
+    - search.highlight
+
+nav:
+  - Home: index.md
+  - Use AEF:
+      - Get started: getting-started.md
+      - Review and approve: review.md
+      - Skills: skills.md
+      - MCP servers: mcp-servers.md
+      - Experiments: experiments.md
+      - Methods: methods.md
+  - Look up:
+      - Commands: commands.md
+      - Configuration: configuration.md
+      - MCP tools: mcp-tools.md
+  - How it works:
+      - Reflection: reflection.md
+      - Memory: memory.md
+      - Governance and security: governance.md
+      - Architecture: architecture.md
+  - Contribute:
+      - Developing: developing.md
+      - Adapters: adapters.md
+      - Releasing: releasing.md
+
+# Private notes that are not in git, in case they lie in this folder.
+exclude_docs: |
+  phase-*.md
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

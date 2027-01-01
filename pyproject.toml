@@ -22,12 +22,13 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/phaezer/agent-evolution-framework"
-Documentation = "https://github.com/phaezer/agent-evolution-framework/tree/main/docs"
+Documentation = "https://phaezer.github.io/agent-evolution-framework/"
 
 [project.scripts]
 aef = "aef.cli:main"
 
 [dependency-groups]
+docs = ["zensical>=0.1.8,<0.2"]
 dev = ["httpx>=0.28", "pyright>=1.1.400", "pytest>=8", "ruff>=0.12"]
 
 [build-system]
@@ -41,6 +42,7 @@ reportAny = false
 [tool.hatch.build.targets.sdist]
 # uv.lock is needed: the Homebrew formula installs from it.
 include = ["/aef", "/docs", "/tests", "/uv.lock"]
+exclude = ["/docs/phase-*.md"] # private notes that may lie there
 
 [tool.hatch.build.targets.wheel]
 packages = ["aef"]

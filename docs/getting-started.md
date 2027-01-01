@@ -1,0 +1,117 @@
+# Get started
+
+This takes you from nothing to your first list of recurring failures.
+
+## Before you start
+
+You need macOS or Linux, git, and [Docker](https://docs.docker.com/get-docker/) running. Installing with pipx also needs Python 3.12 or newer.
+
+## Install
+
+=== "Homebrew"
+
+    ```bash
+    brew install phaezer/tap/agent-evolution-framework
+    ```
+
+=== "pipx"
+
+    ```bash
+    pipx install agent-evolution-framework
+    ```
+
+=== "From source"
+
+    ```bash
+    git clone https://github.com/phaezer/agent-evolution-framework
+    cd agent-evolution-framework
+    pipx install .
+    ```
+
+!!! warning "Not the package named `aef`"
+    The package `aef` on PyPI is a different project. This one is `agent-evolution-framework`. Only its command is called `aef`.
+
+## Try it on made-up data
+
+This step is optional.
+
+```bash
+aef up
+aef demo
+```
+
+Open the address it prints. The demo passphrase is printed too. The demo has a database of its own, which is removed when you press `Ctrl+C`.
+
+## Use it on your own sessions
+
+1. Start the database:
+
+    ```bash
+    aef up
+    ```
+
+2. Make your owner key, and choose a passphrase of 10 or more characters. Do this now: until you have a key, another program on your computer could make one first. A lost passphrase cannot be recovered without a [passkey](review.md#passkeys).
+
+    ```bash
+    aef key
+    ```
+
+3. Read your sessions. Your session files are never changed. The first time, this downloads a search model of about 90 MB.
+
+    ```bash
+    aef ingest
+    ```
+
+4. Open the review page:
+
+    ```bash
+    aef ui up
+    ```
+
+The page lists the failures that came back and the proposals that wait for you. [Review and approve](review.md) explains what you see there. No recurring failures yet? Then there is nothing to decide. Run `aef ingest` again after more sessions.
+
+## Connect your agent
+
+### Pi
+
+Install the extension for every run:
+
+```bash
+pi install "$(aef extension)"
+```
+
+To try it for one run only, use `pi -e "$(aef extension)"`.
+
+The extension reads the session after every answer, so you no longer need `aef ingest` for Pi. It adds fitting warnings when a task starts, loads the skills and servers you approved, and gives Pi the [MCP tools](mcp-tools.md).
+
+### Claude Code
+
+`aef ingest` reads its sessions. To let it use AEF's tools as well:
+
+```bash
+claude mcp add --scope user aef -- aef mcp
+```
+
+MCP servers you approve for Claude Code are added to it by themselves. Approved skills and start-of-task warnings work in Pi only.
+
+### Another MCP client
+
+Start the server with the command `aef` and the argument `mcp`.
+
+## Back up, update, remove
+
+**Back up** both of these together. One is no use without the other.
+
+- The Docker volume `aef_data`, which holds the database.
+- The folder `~/.aef`, which holds your key, the passwords and the history of decisions.
+
+**Update** with `brew upgrade agent-evolution-framework` or `pipx upgrade agent-evolution-framework`. Then run `aef up` to update the database, and `aef ui up` to restart the page.
+
+**Remove:**
+
+1. Revoke the MCP servers you approved, so that Claude Code no longer lists them.
+2. If you connected an agent, take AEF out of it: `pi remove "$(aef extension)"`, or `claude mcp remove --scope user aef`.
+3. Run `aef down`.
+4. Uninstall with `brew uninstall agent-evolution-framework` or `pipx uninstall agent-evolution-framework`.
+
+Your data is still there after that. To delete it for good, remove the volume with `docker volume rm aef_data` and delete the folder `~/.aef`.

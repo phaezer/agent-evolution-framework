@@ -1,6 +1,6 @@
 # Skills
 
-A skill is a `SKILL.md` that tells the agent how to do one kind of task. The agent may draft and test one. It is used only after you sign its exact text.
+A skill is a `SKILL.md` that tells the agent how to do one kind of task. The agent may draft and test one. It is used only after you sign its exact text. Approved skills work in Pi with the AEF extension. Claude Code does not load them yet.
 
 ## From failure to skill
 
@@ -8,10 +8,10 @@ A skill is a `SKILL.md` that tells the agent how to do one kind of task. The age
 2. The agent searches the skills that exist, then drafts a new one or a new version, with 1 to 5 tests. The draft gets its own git branch.
 3. `aef skill test <id> --model provider/model` runs each test with the draft and with what is in use today.
 4. You read the text, the changed lines and the result on the page, then approve or reject.
-5. The next Pi session started with the AEF extension loads it. Claude Code does not load these skills yet.
+5. The next Pi session loads it.
 6. The page counts how often the failure behind the skill showed up before and after. That is a count, not proof that the skill caused the change.
 
-Rolling back and retiring a skill are proposals too. Revoking an approval brings the version before it back.
+Going back to an older version and retiring a skill are proposals too. Revoking an approval brings back the version before it. All commands are in [Commands](commands.md#skills).
 
 ## Tests
 
@@ -22,13 +22,13 @@ A test has a `name`, a `prompt`, starting `files`, and a `check`: a shell comman
   "files": {"invoice.html": "<h1>Invoice 7</h1>"}, "check": "test -f invoice.print.html"}]
 ```
 
-Every run gets a new container with no network, no files of yours, no credentials, no root, and limits on memory and processes. Pi itself runs outside it, because it needs your model login, but its read, write, edit and bash tools all act inside the container. A run that could not finish makes the result "unfinished", never a pass or a fail.
+Every run gets a new container with no network, no files of yours, no credentials, no root, and limits on memory and processes. Pi itself runs outside it, because it needs your model login, but its read, write, edit and bash tools all act inside the container. If a run could not finish, the result is "unfinished", never a pass or a fail.
 
-Tests use your model and cost money. In the live run, four runs with Claude Haiku 4.5 cost $0.15. The image is `python:3.12-slim`; set `AEF_TRIAL_IMAGE` to use another.
+Tests use your model and cost money. As an example, four runs with Claude Haiku 4.5 cost $0.15. If a test needs other programs, name a Docker image that has them in [`AEF_TRIAL_IMAGE`](configuration.md#environment-variables).
 
 ## What is refused
 
-- Frontmatter fields other than `name` and `description`, since others can widen what a skill may do
+- Fields other than `name` and `description` at the top of the file, since others can widen what a skill may do
 - Characters a reader cannot see, text that looks like a secret, and more than 20,000 characters
 - A draft written for a version that is no longer in use
 - Loading a skill folder with a changed, added or linked file
@@ -37,5 +37,5 @@ Tests use your model and cost money. In the live run, four runs with Claude Haik
 
 - The agent writes its own tests. Read the check before you trust the result.
 - An agent with a shell could store a false test result. Results inform your decision, they are not signed.
-- Few runs say little. 2 of 2 against 0 of 2 is a hint, not a measurement.
+- Few runs say little. 2 of 2 against 0 of 2 is a hint, not a measurement. To compare versions properly, use an [experiment](experiments.md).
 - Skills hold text only, no scripts.

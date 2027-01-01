@@ -1,5 +1,7 @@
 # Architecture
 
+For people who read or change the code. AEF reads logs through adapters, finds patterns with fixed rules, and keeps everything behind one service that checks your signatures.
+
 ```mermaid
 flowchart LR
   subgraph Hosts
@@ -12,7 +14,7 @@ flowchart LR
   RE --> S[Service]
   S <--> DB[(PostgreSQL<br>pgvector)]
   S <--> G[(Git record)]
-  MCP[MCP server<br>read, note, propose] --> S
+  MCP[MCP server<br>read, note, propose, test] --> S
   UI[Review page and terminal<br>decide with passphrase or passkey] --> S
   Agent --> MCP
   Owner --> UI
@@ -21,7 +23,7 @@ flowchart LR
 | Part | Where | Job |
 |---|---|---|
 | Adapters | `aef/adapters` | Turn a host's log into one shared `Session` shape |
-| Reflection | `aef/core/reflection` | Name failures, count them across sessions, draft proposals |
+| Reflection | `aef/core/reflection` | Name failures, count them across sessions, draft [proposals](reflection.md) |
 | Memory | `aef/core/memory` | Embeddings, duplicates, contradictions, schema |
 | Evaluation | `aef/core/evaluation` | Measure sessions, judge experiments by fixed rules, replay settings |
 | Governance | `aef/core/governance` | Owner key, signed decisions, allowed moves |
@@ -30,7 +32,8 @@ flowchart LR
 | Methods | `aef/core/meta`, `aef/methods.py`, `aef/runner.py` | Questions from past sessions, judging, and running replaceable choices in containers |
 | Experiments | `aef/experiments.py` | Run, archive and promote candidates |
 | Git record | `aef/repository.py` | A branch per proposal and per experiment, signed decisions on `main` |
-| Surfaces | `aef/mcp`, `aef/api`, `aef/cli.py` | Agent, page, terminal |
+| Surfaces | `aef/mcp`, `aef/api`, `aef/tui.py`, `aef/cli.py` | Agent, page, terminal view, commands |
+| Shared wording | `aef/view.py` | What the page and the terminal view say, so they cannot differ |
 
 The core imports no adapter and no host. Reflection uses no clock, database or model, so the same evidence always gives the same result.
 
@@ -53,6 +56,6 @@ sequenceDiagram
 
 ## Choices that shape the rest
 
-- **Trust is computed, not stored.** There is no `approved` column. Status comes from replaying signed decisions on every read, so editing the database cannot approve anything.
+- **Trust is computed, not stored.** The database has no `approved` column. Status comes from replaying signed decisions on every read, so editing the database cannot approve anything.
 - **Effects follow from decisions.** Approved knowledge, hidden memories and settings are all worked out from the signed chain. Revoking a decision undoes its effect.
 - **Rules, not a model, decide.** A model may add notes and proposals in its own words. Those are labelled and never enter a prompt by themselves.
