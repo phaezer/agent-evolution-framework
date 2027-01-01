@@ -122,15 +122,23 @@ const fromId = (id) => Uint8Array.from(atob(id.replaceAll("-", "+").replaceAll("
 const random = () => crypto.getRandomValues(new Uint8Array(32));
 const canPasskey = Boolean(globalThis.PublicKeyCredential) && location.hostname === "localhost";
 let passkeys = [];
+let untested = null; // Made on the device, but its secret is not known yet.
+
+// Firefox refuses a passkey request while its window is not in front, which is the case just after the system's own prompt closes.
+async function inFront() {
+  for (let i = 0; i < 30 && !document.hasFocus(); i++) await new Promise((done) => setTimeout(done, 100));
+}
+const why = (error) => `(${error.name}: ${error.message})`;
 
 // The passkey makes the same secret for the same input, and only after a fingerprint, a PIN or a touch. That secret opens the owner key.
 async function usePasskey(list) {
   const evalByCredential = Object.fromEntries(list.map((p) => [p.id, { first: bytes(p.input) }]));
   let found;
+  await inFront();
   try {
     found = await navigator.credentials.get({ publicKey: { rpId: "localhost", challenge: random(), userVerification: "required",
       allowCredentials: list.map((p) => ({ type: "public-key", id: fromId(p.id) })), extensions: { prf: { evalByCredential } } } });
-  } catch { throw new Error("The passkey was not used. Try again, or use your passphrase."); }
+  } catch (error) { throw new Error(`The passkey was not used. Try again, or use your passphrase. ${why(error)}`); }
   const secret = found.getClientExtensionResults().prf?.results?.first;
   if (!secret) throw new Error("This browser cannot open the key with a passkey. Use your passphrase.");
   return { id: found.id, secret: hex(secret) };
@@ -138,16 +146,27 @@ async function usePasskey(list) {
 
 async function addPasskey(unlock) {
   const { input } = await call("/api/passkeys/begin", unlock);
-  let made;
-  try {
-    made = await navigator.credentials.create({ publicKey: { rp: { id: "localhost", name: "Agent Evolution Framework" }, user: { id: random(), name: "AEF owner", displayName: "AEF owner" },
-      challenge: random(), pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], excludeCredentials: passkeys.map((p) => ({ type: "public-key", id: fromId(p.id) })),
-      authenticatorSelection: { userVerification: "required", residentKey: "preferred" }, extensions: { prf: {} } } });
-  } catch (error) { throw new Error(error.name === "InvalidStateError" ? "This device is already added." : "No passkey was added. Try again when you are ready."); }
-  if (!made.getClientExtensionResults().prf?.enabled) throw new Error("This device or browser lacks the passkey feature this needs (PRF). Keep using your passphrase. You can delete the unused passkey for localhost in your password settings.");
-  // Used once right away, so a passkey that does not work is never stored.
-  const fresh = await usePasskey([{ id: made.id, input }]);
-  await call("/api/passkeys", { ...unlock, new: fresh, input });
+  let fresh;
+  if (!untested) {
+    let made;
+    await inFront();
+    try {
+      // The input goes along here because Firefox on a Mac passes macOS an empty one otherwise. Many devices then answer with the secret at once.
+      made = await navigator.credentials.create({ publicKey: { rp: { id: "localhost", name: "Agent Evolution Framework" }, user: { id: random(), name: "AEF owner", displayName: "AEF owner" },
+        challenge: random(), pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], excludeCredentials: passkeys.map((p) => ({ type: "public-key", id: fromId(p.id) })),
+        authenticatorSelection: { userVerification: "required", residentKey: "preferred" }, extensions: { prf: { eval: { first: bytes(input) } } } } });
+    } catch (error) { throw new Error(error.name === "InvalidStateError" ? "This device is already added." : `No passkey was added. Try again when you are ready. ${why(error)}`); }
+    const prf = made.getClientExtensionResults().prf;
+    if (prf?.results?.first) fresh = { id: made.id, secret: hex(prf.results.first) };
+    else if (prf?.enabled) untested = { id: made.id, input };
+    else throw new Error("This device or browser lacks the passkey feature this needs (PRF). Keep using your passphrase. You can delete the unused passkey for localhost in your password settings.");
+  }
+  const used = fresh ? input : untested.input;
+  if (!fresh) {
+    try { fresh = await usePasskey([untested]); } catch (error) { throw new Error(`The passkey was made but not tried yet. Press Continue to try it. ${error.message}`); }
+  }
+  await call("/api/passkeys", { ...unlock, new: fresh, input: used });
+  untested = null;
 }
 
 let pending;
@@ -191,6 +210,7 @@ function sign(proposal, action) {
   });
 }
 $("cancel").addEventListener("click", () => $("sign").close());
+$("sign").addEventListener("close", () => { untested = null; });
 async function submit(event, work) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -208,7 +228,7 @@ $("signform").addEventListener("submit", (event) => submit(event, async (values)
   await load();
   after?.();
 }));
-$("addkey").addEventListener("click", () => ask({ head: "Add Touch ID or a security key", button: "Continue", text: "First show that it is you. Your browser then asks twice: once to make the passkey and once to try it.", work: addPasskey }));
+$("addkey").addEventListener("click", () => ask({ head: "Add Touch ID or a security key", button: "Continue", text: "First show that it is you. Your browser then asks for your fingerprint or key, on some devices twice.", work: addPasskey }));
 $("newpass").addEventListener("click", () => ask({ head: "Change passphrase", button: "Change it", fields: ["fresh", "again"], text: "Your key and everything you approved stay the same. The old passphrase stops working.", work: (unlock, { fresh }) => call("/api/passphrase", { ...unlock, new: fresh }).then(() => {}) }));
 function showKeys(data) {
   passkeys = data.passkeys;
