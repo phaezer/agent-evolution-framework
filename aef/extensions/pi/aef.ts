@@ -10,6 +10,15 @@ const here = dirname(fileURLToPath(import.meta.url));
 const beside = ["../../../../../../bin/aef", "../../../.venv/bin/aef"].map((path) => resolve(here, path)).find((path) => existsSync(path));
 const program = process.env.AEF_BIN ?? beside ?? "aef";
 
+// Said outright, because pi-mcp-adapter hides the tools of extensions behind its one `mcp` tool, where a search for a task does not find them.
+const GUIDE = `## Agent Evolution Framework
+The MCP server "aef" is how you gain abilities here. When the user wants an MCP server or a skill found, tested, installed, changed or removed, use its tools, not a web search, a package manager or an edit of MCP settings:
+- MCP servers: discover_mcp, evaluate_mcp, propose_mcp_installation, create_mcp_server, test_mcp_server, propose_mcp_registration, remove_mcp
+- Skills: search_skills, create_skill, test_skill, modify_skill
+- Repeated failures: review_past_failures, identify_capability_gap
+To propose means to file it with these tools. Only then can the owner see and approve it on the review page. Servers the owner approved are named aef-NAME.
+If these tools are not in your tool list, reach them through the \`mcp\` tool: mcp({ server: "aef" }) lists them, and mcp({ server: "aef-NAME" }) lists those of an approved server.`;
+
 export default function (pi: ExtensionAPI) {
   pi.registerMcpServer("aef", { command: program, args: ["mcp"], exposure: "direct" });
 
@@ -26,11 +35,12 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("before_agent_start", async (event) => {
-    if (!event.prompt?.trim()) return;
+    const systemPrompt = `${event.systemPrompt}\n\n${GUIDE}`;
+    if (!event.prompt?.trim()) return { systemPrompt };
     // Memory is a help, never a blocker: a failure or a slow answer leaves the prompt as it was.
     const found = await pi.exec(program, ["recall", "--host", "pi", "--", event.prompt.slice(0, 4000)], { timeout: 5000 }).catch(() => undefined);
     const notes = found?.code === 0 ? found.stdout.trim() : "";
-    if (notes) return { message: { customType: "aef-notes", content: notes, display: true } };
+    return notes ? { systemPrompt, message: { customType: "aef-notes", content: notes, display: true } } : { systemPrompt };
   });
 
   pi.on("agent_settled", async (_event, ctx) => {

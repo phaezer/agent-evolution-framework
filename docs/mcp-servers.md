@@ -55,3 +55,7 @@ Images stay in Docker, so that going back works. List them with `docker images '
 - What a tool answers is not checked. A server with network can return text that tries to steer your agent.
 - A server of its own is always tested without network, even when it asks for it. The page says so.
 - A secret is stored readable in `~/.aef/mcp-secrets.json`. Another program running as you can read it.
+
+## With pi-mcp-adapter
+
+`pi-mcp-adapter` replaces Pi's built-in MCP support and keeps the tools of extensions behind its `mcp` tool. The Pi extension therefore names the framework's tools in the system prompt and says how to reach them, so the agent uses them with or without the adapter.
