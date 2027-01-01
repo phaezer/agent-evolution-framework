@@ -1,11 +1,16 @@
 # Developing
 
+You need Docker and [mise](https://mise.jdx.dev), which installs Python and uv for you. In a clone of the repository:
+
 ```bash
 mise trust       # once, allows mise.toml
 mise run up      # once, the tests use its database server
 mise run test    # each test makes and removes its own database
 mise run check   # lint and types
+mise run docs    # these pages, at http://127.0.0.1:8000
 ```
+
+The main test files:
 
 | File | Checks |
 |---|---|
@@ -16,17 +21,14 @@ mise run check   # lint and types
 | `tests/test_methods.py` | Signed history, judging, hostile methods in real containers, fallback |
 | `tests/test_experiments.py` | Benchmarks, judging, replay, the archive, promotion |
 | `tests/test_mcp.py` | Every tool, through a real stdio client |
+| `tests/test_docs.py` | That these pages name every command, tool, setting and variable |
 
-GitHub runs the same checks on every push. See [releasing](releasing.md).
+GitHub runs the same checks on every push. See [Releasing](releasing.md).
 
-`AEF_OFFLINE=1` skips the one test that needs the embedding model.
+`AEF_OFFLINE=1` skips the one test that needs the search model.
 
-To teach AEF a new failure, add a rule in `signatures.py`, its wording in `_ADVICE` in `engine.py`, and a case in `test_signatures`. Keep log text out of the wording, because it can reach a prompt.
+## Teach AEF a new failure
 
-| Variable | Meaning |
-|---|---|
-| `AEF_HOME` | Data folder, default `~/.aef` |
-| `AEF_PORT` | Database port at first `aef up`, default 5439 |
-| `AEF_EMBEDDER=lexical` | No model, match shared words |
-| `AEF_LOG=INFO` | One JSON line per operation on stderr |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Send traces there. Nothing is sent without it |
+Add a rule in `aef/core/reflection/signatures.py`, its wording in `_ADVICE` in `aef/core/reflection/engine.py`, and a case in `test_signatures`. Keep log text out of the wording, because it can reach a prompt.
+
+To run AEF with other folders, ports or images, see [Configuration](configuration.md#environment-variables).

@@ -1,11 +1,14 @@
 # MCP servers
 
-An MCP server gives your agent new tools. The agent can find one or write one, but it takes your signature twice before a server from outside is used.
+An MCP server gives your agent new tools. The agent can find one or write one, and you decide whether it is used:
 
-## The steps
+- **A server from outside** needs two signatures: one to download and try it, one to use it.
+- **A server the agent wrote** needs one, to use it. You see all of its code.
+
+## From search to use
 
 ```mermaid
-flowchart LR
+flowchart TD
   F[Find and check] --> I{You: may it be<br>downloaded and tried?}
   F --> W[Or write one]
   I -->|yes| T[Build, scan, test<br>in a closed container]
@@ -15,15 +18,18 @@ flowchart LR
   U --> M[Calls counted]
 ```
 
-1. **Find.** `discover_mcp` searches the public registry. `evaluate_mcp` checks the last release, license, repository, dependencies and known security holes (OSV). Nothing is downloaded.
-2. **First signature.** Names one package, its exact version and its checksums. A server the agent writes itself skips this step, because you see all of its code.
-3. **Test.** The server is built into a Docker image. Python packages install from wheels only and npm install scripts are off, so no package code runs while the build has network. Every package is checked for known holes, the server's own code is searched for risky parts, and its tools are called. The agent may correct wrong test calls without asking, but only for a server with no network, folders or secrets. The second approval then shows both versions. With any permission, other test calls need a new first signature.
+1. **Find.** The agent searches the public registry and checks a package: last release, license, repository, dependencies, and known security holes from the [OSV](https://osv.dev) database. Nothing is downloaded. You can do the same with `aef server find` and `aef server check`.
+2. **First signature.** It allows one package, in one exact version with its checksums, to be downloaded and tried.
+3. **Test.** The server is built into a Docker image and its tools are called.
+    - No package code runs while the build has network: Python packages install from wheels only, and npm install scripts are off.
+    - Every package is checked for known holes, and the server's own code is searched for risky parts.
+    - If a test call was wrong, the agent may correct it without asking, but only for a server with no network, folders or secrets. The second approval then shows both versions. With any permission, changed calls need a new first signature.
 4. **Second signature.** Covers the image, every tool description, the permissions and the hosts. Any change needs a new signature.
 5. **Use.** Hosts start `aef server run <name>`, never the server itself.
 
 ## What a running server can do
 
-Nothing but what you signed. By default: no network, no folders, no secrets, a read-only system, no extra rights, 1 GB of memory.
+Only what you signed. By default it has no network, no folders and no secrets. It always runs on a read-only system without extra rights and with at most 1 GB of memory.
 
 | Permission | Means |
 |---|---|
@@ -54,9 +60,9 @@ Images stay in Docker, so that going back works. List them with `docker images '
 - A server that needs a browser, a compiler or an install script does not work in the image.
 - No known holes and no warnings do not prove that a server is safe. The checks find known problems and obvious signs.
 - What a tool answers is not checked. A server with network can return text that tries to steer your agent.
-- A server of its own is always tested without network, even when it asks for it. The page says so.
+- A server the agent wrote is always tested without network, even when it asks for it. The page says so.
 - A secret is stored readable in `~/.aef/mcp-secrets.json`. Another program running as you can read it.
 
 ## With pi-mcp-adapter
 
-`pi-mcp-adapter` replaces Pi's built-in MCP support and keeps the tools of extensions behind its `mcp` tool. The Pi extension therefore names the framework's tools in the system prompt and says how to reach them, so the agent uses them with or without the adapter. It also leaves out the `exposure` setting when Pi's settings turn off `builtin:mcp`, because the adapter does not use it and would warn at every start.
+AEF works with and without `pi-mcp-adapter`, and you have nothing to set up. The adapter replaces Pi's built-in MCP support and keeps tools behind its own `mcp` tool. The AEF extension tells the agent how to reach them in both cases.

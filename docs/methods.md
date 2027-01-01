@@ -1,22 +1,25 @@
 # Methods
 
-A method is a small piece of code that makes one choice for the framework itself. Your agent can write better ones, and you decide whether they are used.
+A method is a small piece of Python that makes one of AEF's own choices. Your agent can write better ones, and you decide whether they are used. Most people let the agent do this: ask it to "find a better recall method".
 
-| Slot | What it chooses | Where it is used |
+Two choices can be replaced:
+
+| Name | What it chooses | Where it is used |
 |---|---|---|
 | `recall` | Which known failures to warn about at the start of a task | The notes Pi gets |
 | `gaps` | Which recurring problems to put first | `identify_capability_gap`, `prioritize_improvements` |
 
-Without an approved method, the built-in way is used.
+Without an approved method, AEF uses its built-in way.
 
 ## From idea to use
 
-1. Someone proposes a **history**: all your sessions older than a day. You sign it. No method is judged before that, and each one is judged on the same sessions.
+1. You or the agent propose a **history**: all your sessions older than a day. You sign it. No method is judged before that, and each one is judged on the same sessions.
 2. Each candidate answers the same question for every past session, as if it had just started. What then really happened is the judge.
 3. A winner can be promoted: proposed exactly as it was tried. You see its code and numbers, and approve or reject it.
 
 ```bash
 aef history propose --reason "Judge methods on what really happened"
+# approve it on the review page, then:
 aef experiment method recall near.py other.py
 aef experiment promote X-... near --reason "Fewer notes that do not fit"
 aef methods
@@ -26,16 +29,21 @@ It uses no model, so it is free. Docker must be running.
 
 ## Writing one
 
+A method is a file with one function, `choose`. It gets a question and returns the signatures it picks, best first. This one keeps problems that fit the prompt well:
+
 ```python
 def choose(case):
     near = [p for p in case["problems"] if p["similarity"] > 0.4]
     return [p["signature"] for p in sorted(near, key=lambda p: -p["similarity"])]
 ```
 
-- `case` has `now`, `host`, `limit`, `min_score`, `prompt`, `problems` and `past`. For `gaps`, `prompt` and `past` are empty.
-- Each problem has `signature`, `title`, `lesson`, `sessions`, `times`, `recovered`, `last_seen`, `commands`, and for `recall` `similarity`.
-- Each past session has `started_at`, `host`, `similarity` and `failures`.
-- Only the Python standard library is there.
+| Part of the question | Holds |
+|---|---|
+| `case` | `now`, `host`, `limit`, `min_score`, `prompt`, `problems`, `past`. For `gaps`, `prompt` and `past` are empty |
+| Each of `case["problems"]` | `signature`, `title`, `lesson`, `sessions`, `times`, `recovered`, `last_seen`, `commands`. For `recall` also `similarity` |
+| Each of `case["past"]` | `started_at`, `host`, `similarity`, `failures` |
+
+Only the Python standard library is available.
 
 ## How a method is judged
 

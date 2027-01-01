@@ -1,12 +1,14 @@
 # Reflection
 
+Reflection is how AEF turns session logs into named, counted failures. It uses fixed rules and no model, so the same logs always give the same result.
+
 ## What counts as evidence
 
 A tool result the host marked as an error, a model call that failed, or a correction you typed. What an agent says about itself is not evidence. Each piece keeps the session file and line, and the page reads that file again to confirm it.
 
 ## From error to signature
 
-`aef/core/reflection/signatures.py` gives each failure a name that is the same every time, such as `missing-command:pandoc`, `missing-path` or `usage:--icons`. An unknown message becomes `other:<program>:<message without paths, numbers and quotes>`.
+Each failure gets a name that is the same every time, called its signature. Examples are `missing-command:pandoc`, `missing-path` and `usage:--icons`. The rules are in `aef/core/reflection/signatures.py`. An unknown message becomes `other:<program>:<message without paths, numbers and quotes>`.
 
 Some nonzero exits are normal work: a search with no match, a failing test. They are counted as harmless and never proposed.
 
@@ -20,12 +22,12 @@ Some nonzero exits are normal work: a search with no match, a failing test. They
 | Missing executable capability | Two or more sessions, a command or tool that is not there |
 | Systemic limitation | Two or more sessions, something around the agent: login, network, limits |
 
-One session is one task. Ten retries in one session are still one. A forked or resumed session copies old calls with their ids, so a copy is not counted again. `min_tasks` can be raised, never below 2.
+AEF counts sessions, not errors. Ten retries in one session count once. A forked or resumed session holds copies of old calls, and AEF recognises those by their ids and does not count them again. The setting [`min_tasks`](configuration.md#settings) can raise the limit of two sessions, never lower it.
 
-## Numbers
+## Confidence and priority
 
-- Confidence = sessions / (sessions + 1), times 0.7 for an unknown message. It says how sure AEF is that the problem recurs, not that the cause is right.
-- Priority = sessions x reusability x confidence / (complexity + risk). The last three ratings are fixed per kind of problem, from 1 to 5.
+- **Confidence** = sessions / (sessions + 1). With 3 sessions that is 75%. For an unknown message it is multiplied by 0.7. It says how sure AEF is that the problem recurs, not that the suggested cause is right.
+- **Priority** = sessions × reusability × confidence / (complexity + risk). It sorts the waiting improvements. Reusability, complexity and risk are fixed ratings from 1 to 5 for each kind of problem.
 
 ## Limits
 
@@ -35,4 +37,8 @@ One session is one task. Ten retries in one session are still one. A forked or r
 
 ## Where the ideas come from
 
-The abstracts of these papers were read, not the full texts. [Reflexion](https://arxiv.org/abs/2303.11366): keep verbal lessons between attempts. [Self-Refine](https://arxiv.org/abs/2303.17651): feedback and revision. [SAGE, a statistical acceptance gate](https://arxiv.org/abs/2609.36043): accepting any edit that raises an average lets regressions in, which matters for Phase 3. No paper named CASCADE was identified.
+These papers shaped the design. Only their abstracts were read.
+
+- [Reflexion](https://arxiv.org/abs/2303.11366): keep lessons in words between attempts.
+- [Self-Refine](https://arxiv.org/abs/2303.17651): improve through feedback and revision.
+- [SAGE](https://arxiv.org/abs/2609.36043): accepting every edit that raises an average lets new faults in. This is why AEF reports when a result could be luck.

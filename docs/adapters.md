@@ -1,29 +1,18 @@
 # Adapters
 
-An adapter turns a host's log into a `Session`. The rest of AEF never sees the host's format. The contract is `RuntimeAdapter` in `aef/adapters/base.py`:
+An adapter teaches AEF to read one host's session files. It turns them into a `Session`, so the rest of AEF never sees the host's format.
 
-| Method | Returns |
-|---|---|
-| `discover()` | Every session file |
-| `parse(path)` | A `Session`, or `None` |
-| `skills()` | Installed skills |
-| `run_task(...)` | The result of one task, done in a container |
-| `registered_servers(home)`, `add_server(...)`, `remove_server(name)` | The approved servers in the host's own settings |
-
-To add a host: write the class, add it to `aef/adapters/registry.py`, and test it with a small file in the host's format. Three rules:
-
-- Use the host's own call id as `call_id`. That is how copies in forked sessions are recognised.
-- Use the `stopped` kind when a person stopped or refused something. It is not a failure.
-- Skip lines you cannot read. A live file often ends in half a line.
+## Supported hosts
 
 | Host | Reads | Status |
 |---|---|---|
-| Pi | `~/.pi/agent/sessions`, JSONL version 3 | Used on real sessions, plus the extension |
+| Pi | `~/.pi/agent/sessions`, JSONL version 3 | Used on real sessions. Has an extension |
 | Claude Code | `~/.claude/projects` | Used on real sessions. Approved servers are added to its settings |
 | OpenCode | `~/.local/share/opencode`: `opencode*.db`, and `storage/` from older versions | Used on real sessions in `storage/`. The database is tested against a copy of the tables in OpenCode 2.1.3. Approved servers are added to `opencode.json` |
-| Codex, CodeCompanion | | Not built: no logs on this machine to test against |
 
-Set `AEF_PI_SESSIONS`, `AEF_CLAUDE_SESSIONS` or `AEF_OPENCODE_DATA` to read another folder.
+Codex and CodeCompanion are not supported. Any MCP client can still [use AEF's tools](getting-started.md#another-mcp-client).
+
+To read another folder, set the variables in [Configuration](configuration.md#environment-variables).
 
 ## OpenCode
 
@@ -38,4 +27,20 @@ Recent OpenCode versions (2.1.3 on this machine) keep sessions in a SQLite datab
 - **Servers.** Written only to `opencode.json` in the config folder (`$OPENCODE_CONFIG_DIR`, else `~/.config/opencode`), as `{"type": "local", "command": [...], "environment": {"AEF_HOME": ...}, "enabled": true}`. OpenCode merges this file with `config.json` and `opencode.jsonc`, so AEF never has to edit a file with comments. The file is replaced in one rename.
 - **Skill tests.** `aef skill test` runs on Pi only. OpenCode has no way yet to send its tool calls into the test container.
 
-Another host can also use the MCP server directly: `{"command": "aef", "args": ["mcp"]}`
+## Add a host
+
+Write a class with these methods, add it to `aef/adapters/registry.py`, and test it with a small file in the host's format. The interface is `RuntimeAdapter` in `aef/adapters/base.py`.
+
+| Method | Returns |
+|---|---|
+| `discover()` | Every session file |
+| `parse(path)` | A `Session`, or `None` |
+| `skills()` | Installed skills |
+| `run_task(...)` | The result of one task, done in a container |
+| `registered_servers(home)`, `add_server(...)`, `remove_server(name)` | The approved servers in the host's own settings |
+
+Three rules:
+
+- Use the host's own call id as `call_id`. That is how copies in forked sessions are recognised.
+- Use the `stopped` kind when a person stopped or refused something. It is not a failure.
+- Skip lines you cannot read. A live file often ends in half a line.

@@ -42,6 +42,10 @@ description = "Lint and check types"
 depends = ["install"]
 run = ["ruff check aef tests", "pyright aef tests"]
 
+[tasks.docs]
+description = "Show the documentation site while you edit it"
+run = "uv run --isolated --only-group docs zensical serve"
+
 [tasks.build]
 description = "Build the wheel into dist/"
 run = "uv build --wheel"

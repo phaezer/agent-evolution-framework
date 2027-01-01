@@ -1,16 +1,19 @@
 # Governance and security
 
+Your agent may look, test and propose. Only you can approve. This page explains how that is enforced, and what it cannot stop. For the steps, see [Review and approve](review.md).
+
 ## Who may do what
 
 | Level | Actions | How |
 |---|---|---|
 | 0 | Reflect, analyse, search, propose, store unreviewed notes | Automatic |
-| 1 | Sandboxed experiments | Automatic, in containers without network. See [skills](skills.md) |
-| 2 | Knowledge, merging and pruning memories, skills | Your passphrase or passkey |
-| 3 | Settings, MCP servers, permissions, network | Your passphrase or passkey |
+| 1 | Test drafts and run experiments | Automatic, in containers. They get no network, except for an MCP server you allowed it for |
+| 2 | Knowledge, merging and removing memories, skills, benchmarks | Your signature |
+| 3 | Settings, MCP servers and their permissions, histories, methods | Your signature |
 
-A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve. Approving an improvement allows work on it and installs nothing.
+Levels 2 and 3 both need your signature. Level 3 marks changes to what the agent or AEF itself can do, so read those with more care.
 
+A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve. 
 There are no MCP tools to approve or reject. They are left out on purpose: a tool an agent can call is not human approval.
 
 ## How a decision is made
@@ -41,31 +44,25 @@ There are no MCP tools to approve or reject. They are left out on purpose: a too
 ## Limits
 
 - Anything running as your user can delete `~/.aef`, and can read `admin.env`. Deleting is visible, not prevented.
-- Changing both copies of the chain together, by cutting decisions off the end, is not detected by the chain. The audit log shows a gap unless it is rebuilt too.
-- Until you make your key, another program could make one first. Do it right after `aef up`. The page shows the key's fingerprint.
-- A program that changes AEF's own code, or records your typing, can learn the passphrase. Full protection needs a separate user account.
+- The chain cannot show that its newest decisions were cut off, if that was done in the database and in git. The audit log then shows a gap, unless someone rebuilt it too.
+- Until you make your key, another program could make one first. Make it right after `aef up`.
+- A program that changes AEF's own code, or records your typing, can learn the passphrase. To protect against that, run the agent under a separate user account.
 - An agent with a shell can store a false test result for a skill or a server. It still cannot approve either. Images can be tested again with `aef server test`.
 - An agent can write a false session file and read it in. The page compares proof with the session file, which shows that the file says so, not that it is true.
 
-## Undo
-
-Revoke the decision. Earlier knowledge, settings or memories come back. Git keeps the whole history in `~/.aef/repository`.
-
 ## Passkeys
 
-A passkey is Touch ID, a security key, or another authenticator your browser supports. It opens the same signing key as the passphrase, so earlier approvals stay valid.
+[Adding and using one](review.md#passkeys) is described with the review page. This is how it works:
 
+- **It opens the same signing key** as the passphrase, so earlier approvals stay valid.
 - **Adding one needs the passphrase**, or a passkey you already added. An agent has neither.
-- **How it opens the key.** The browser's PRF extension returns a secret that only that passkey can make, and only after a fingerprint, a PIN or a touch. The key is stored a second time, encrypted with that secret. Nothing in the file opens it alone.
-- **Where it works.** On the review page at `localhost`, in browsers and devices with PRF. Elsewhere, and in the terminal, use the passphrase.
-- **Lost passphrase.** With a working passkey, choose Change passphrase on the page.
+- **The browser's PRF extension** returns a secret that only that passkey can make, and only after a fingerprint, a PIN or a touch. The key is stored a second time, encrypted with that secret. Nothing in the file opens it alone.
 
-What it does not protect against:
+It does not protect against these:
 
-- A program running as you can show a fake page on `localhost` and ask for your fingerprint. Use the sensor only right after you clicked a button on the review page yourself. To make this harder, `aef ui` holds both local addresses and does not start when one is taken.
-- The page also opens by itself when the agent files a proposal. Opening it decides nothing: you still click and sign. A fingerprint prompt that appears before you clicked is not from this page, so cancel it.
-- Removing a passkey or changing the passphrase does not change the signing key. An old copy of `owner.key.json` still opens with what opened it then.
+- A program that runs as you can show a fake page on `localhost` and ask for your fingerprint. To make this harder, `aef ui` takes both local addresses and does not start when one is in use.
+- An old copy of `owner.key.json` still opens with the passphrase or passkey it had then. Removing a passkey or changing the passphrase does not change the signing key.
 
 ## The terminal view
 
-`aef tui` signs through the same code as the page and the commands, and only with the passphrase. It shows the same words, from `aef/view.py`. Recorded text is untrusted, so control characters and invisible characters appear as their number, such as `<U+001B>`, and cannot steer your terminal. As on a fake page, a program running as you could imitate this view: type your passphrase only in one you started yourself.
+`aef tui` signs through the same code as the page. Recorded text is untrusted, so control characters and invisible characters appear as their number, such as `<U+001B>`, and cannot steer your terminal. Another program could imitate this view, so type your passphrase only in one you started yourself.

@@ -1,31 +1,38 @@
 # Experiments
 
-An experiment compares one to four candidates with what you use today. Fixed rules judge the result, never a model.
+An experiment compares one to four new versions, called candidates, with what you use today. Fixed rules judge the result, never a model.
+
+| Compare | Judged on | Cost |
+|---|---|---|
+| [Skill texts](#skills) | Tests you signed | Model usage |
+| [Settings](#settings) | Your past sessions | Free |
+| [Methods](methods.md), code that makes AEF's own choices | Past sessions you signed | Free |
 
 ## Skills
 
-1. Someone proposes a **benchmark**: tasks for one skill, each with a command that checks the outcome.
+1. You or the agent propose a **benchmark**: tasks for one skill, each with a command that checks the outcome.
 2. You sign it. No version is compared on tests you have not signed.
 3. Each candidate and today's version do every task, in containers without network.
 4. A candidate that did better can be **promoted**: proposed exactly as it was tried. You still approve it.
 
 ```bash
 aef benchmark propose word-files tests.json --reason "Judge every version alike"
+# approve it on the review page, then:
 aef experiment skill word-files marker.md short.md --model anthropic/claude-haiku-4-5 --repeats 5
 aef experiment promote X-... marker --reason "It won on the benchmark"
 ```
 
+The tests file looks like the one for [skill tests](skills.md#tests). Each candidate is a file with the full skill text, and its file name becomes its label: `marker.md` is called `marker`.
+
 ## Settings
 
-`min_tasks`, `recall_min_score` and `recall_limit` can be replayed over your past sessions, without a model. Each session sees only what was known before it. A note is useful when it named a failure that then happened.
+The three [settings](configuration.md#settings) can be replayed over your past sessions, without a model. Each session sees only what was known before it. A note is useful when it named a failure that then happened.
 
 ```bash
 aef experiment settings strict:recall_min_score=0.5 more:recall_limit=5
 ```
 
-## Methods
-
-Your agent can also try new ways for the framework itself to choose. See [methods](methods.md).
+This tries two candidates. The word before the colon is a label you choose.
 
 ## How results are judged
 
@@ -36,7 +43,7 @@ Your agent can also try new ways for the framework itself to choose. See [method
 
 ## The archive
 
-Every experiment is kept, losers too: in a table that only accepts additions, and on its own git branch `experiment/X-...`. Its id is a hash of its content, so a later change shows. `main` holds approved work only.
+Every experiment is kept, losers too: in a table that only accepts additions, and on its own git branch `experiment/X-...`. Its id is made from its content, so a later change shows. `main` holds approved work only.
 
 ## Did an approved change help?
 
