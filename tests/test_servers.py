@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from aef import acquire, workshop
-from aef.core.mcp.rules import active_servers, check_permissions, check_source
+from aef.core.mcp.rules import active_servers, check_permissions, check_registration, check_source
 from aef.demo import PASSPHRASE
 from aef.relay import Relay
 from aef.servers import NOTHING, forbidden
@@ -63,7 +63,7 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> None:
     facts = {"released": "2026-12-01", "license": "MIT", "repository": {}, "dependencies": [], "vulnerabilities": [], "concerns": [], "advice": "no concerns found", "checked": "2027-01-01"}
     monkeypatch.setattr(acquire, "discover", lambda query: [])
     monkeypatch.setattr(acquire, "evaluate", lambda r, i, v=None: {"source": source | {"version": v or "1.0"}, **facts})
-    monkeypatch.setattr(workshop, "examine", lambda *a, **k: dict(BUILD))
+    monkeypatch.setattr(workshop, "examine", lambda n, s, a, p, calls, say: BUILD | {"runs": [c | {"passed": True, "ms": 1, "answer": c["expect"]} for c in calls]})
 
 
 def own(service: Service, code: str = CODE, **rest: Any) -> None:
@@ -93,6 +93,61 @@ def test_a_package_needs_both_signatures(service: Service, offline: None) -> Non
     # Taking back the download permission also ends the use.
     service.decide(first, "revoke", PASSPHRASE, service.proposal(first)["content_hash"])
     assert servers.names("pi") == {}
+
+
+RIGHT = [{"tool": "echo", "arguments": {}, "expect": "x"}]
+
+
+@pytest.fixture
+def judged(offline: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A container that passes only the right calls."""
+    monkeypatch.setattr(workshop, "examine", lambda n, s, a, p, calls, say: BUILD | {"runs": [c | {"passed": calls == RIGHT, "ms": 1, "answer": "x"} for c in calls], "passed": calls == RIGHT})
+
+
+def allowed(service: Service, permissions: dict[str, Any]) -> str:
+    first = service.servers.propose_install("echo", "pypi", "mcp-echo", CALLS, "To repeat what was said", "Looked at two others", permissions=permissions)
+    approve(service, first)
+    return first
+
+
+def test_wrong_calls_are_corrected_without_the_owner_who_then_sees_both(service: Service, judged: None) -> None:
+    servers = service.servers
+    first = allowed(service, NOTHING)
+    assert servers.test("echo")["passed"] is False
+    servers.correct_calls("echo", RIGHT)
+    assert servers.test("echo")["passed"] is True
+    second = service.proposal(servers.propose_registration("echo", "It passed its tests", ["pi"]))
+    assert second["first_calls"] == CALLS and second["runs"][0]["tool"] == "echo"
+    assert service.proposal(first)["calls"] == CALLS
+    assert servers.names("pi") == {}
+    approve(service, second["id"])
+    assert servers.names("pi") == {"echo": 1} and service.verify() == []
+
+
+@pytest.mark.parametrize("extra", [{"network": True}, {"secrets": ["ECHO_TOKEN"]}, {"folders": True}])
+def test_calls_of_a_server_with_permissions_stay_as_signed(service: Service, judged: None, tmp_path: Path, extra: dict[str, Any]) -> None:
+    if "folders" in extra:
+        (tmp_path / "docs").mkdir()
+        extra = {"folders": [{"path": str((tmp_path / "docs").resolve()), "write": False}]}
+    first = allowed(service, NOTHING | extra)
+    with pytest.raises(ValueError, match="owner has to approve"):
+        service.servers.correct_calls("echo", RIGHT)
+    # A file written past the tool changes nothing either.
+    service.servers.drafts.mkdir(exist_ok=True)
+    service.servers._corrected(first).write_text(json.dumps(RIGHT))
+    assert service.servers.draft("echo")["calls"] == CALLS
+
+
+@pytest.mark.parametrize(("permissions", "first_calls", "message"), [(NOTHING | {"network": True}, CALLS, "has permissions"), (NOTHING, None, "must show"), (NOTHING, RIGHT, "must show")])
+def test_hidden_or_forbidden_corrections_cannot_be_approved(permissions: dict[str, Any], first_calls: Any, message: str) -> None:
+    source = {"type": "package", "registry": "pypi", "identifier": "mcp-echo", "version": "1.0", "integrity": ["sha256:" + "b" * 64]}
+    trust = {"P-1": {"status": "approved", "at": "2027-01-01", "content": {"kind": "mcp-install", "server": "echo", "source": source, "permissions": permissions, "calls": CALLS}}}
+    content = {
+        "server": "echo", "action": "register", "base": None, "server_version": 1, "source": source, "permissions": permissions, "image": BUILD["image"], "command": ["x"],
+        "tools": [TOOL], "hosts": ["pi"], "install": "P-1", "runs": BUILD["runs"], "first_calls": first_calls,
+    }  # fmt: skip
+    with pytest.raises(ValueError, match=message):
+        check_registration(content, trust, ())
 
 
 def test_a_rejected_package_can_be_asked_about_again(service: Service, offline: None) -> None:

@@ -266,8 +266,12 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
 
     @server.tool()
     @_explained
-    def test_mcp_server(name: ServerName) -> dict[str, Any]:
-        """Build a draft or an allowed package, scan it and try its tools in a locked container. Waits up to 45 seconds. When it says running, call it again."""
+    def test_mcp_server(name: ServerName, calls: Calls | None = None) -> dict[str, Any]:
+        """Build a draft or an allowed package, scan it and try its tools in a locked container. Waits up to 45 seconds. When it says running, call it again.
+
+        Give calls only to correct wrong test calls. That needs no approval when the server has no network, folders or secrets. Never weaken expect just to pass: the owner sees both versions."""
+        if calls:
+            service.servers.correct_calls(name, [dict(c) for c in calls])
         return service.servers.start_test(name, wait=45)
 
     @server.tool()

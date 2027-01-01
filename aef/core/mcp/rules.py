@@ -90,6 +90,11 @@ def check_calls(calls: list[dict[str, Any]]) -> None:
             raise ValueError("A test call is too long.")
 
 
+def harmless(permissions: dict[str, Any]) -> bool:
+    """No network, folders or secrets, so a wrong test call can reach nothing of the owner's."""
+    return permissions == {"network": False, "folders": [], "secrets": []}
+
+
 def tool_hash(tool: dict[str, Any]) -> str:
     """Covers all that the model is told about a tool, so a server cannot change it after approval."""
     return digest({key: value for key, value in tool.items() if key != "_meta"})
@@ -152,6 +157,12 @@ def check_registration(content: dict[str, Any], trust: dict[str, dict[str, Any]]
         install = trust.get(content["install"] or "")
         if not install or install["status"] != "approved" or install["content"]["kind"] != "mcp-install" or install["content"]["source"] != content["source"]:
             raise ValueError("The owner has not allowed this package to be downloaded.")
+        allowed = install["content"]
+        if [{key: run[key] for key in ("tool", "arguments", "expect")} for run in content["runs"]] != allowed["calls"]:
+            if not harmless(allowed["permissions"]):
+                raise ValueError("The test calls differ from the ones the owner allowed, and this server has permissions.")
+            if content.get("first_calls") != allowed["calls"]:
+                raise ValueError("The registration must show the test calls that the owner allowed first.")
     elif content["install"] is not None:
         raise ValueError("A server of your own has no download permission.")
 

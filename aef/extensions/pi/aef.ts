@@ -17,8 +17,8 @@ The MCP server "aef" is how you gain abilities here. When the user wants an MCP 
 A new MCP server, in this order (? means optional):
 1. discover_mcp({ query }): one or two words
 2. evaluate_mcp({ registry: "npm" | "pypi", identifier, version? }): registry and identifier come from "packages" in step 1, not from the server's name
-3. propose_mcp_installation({ name, registry, identifier, version?, calls: [{ tool, arguments, expect }], reason, alternatives, permissions?: { network, folders: [{ path, write }], secrets: [NAME] } }): name is a short name you choose. calls are part of what the owner approves, so a wrong guess costs another approval: read the real tool names and inputs in the README of the repository from step 2 first. expect is a short text that is surely in a right answer, such as a field name or a value you passed in. alternatives says what else you looked at
-4. After approval, test_mcp_server({ name }): waits for the result. If it says running, call it again, without sleeping
+3. propose_mcp_installation({ name, registry, identifier, version?, calls: [{ tool, arguments, expect }], reason, alternatives, permissions?: { network, folders: [{ path, write }], secrets: [NAME] } }): name is a short name you choose. Read the real tool names and inputs in the README of the repository from step 2 first. expect is a short text that is surely in a right answer, such as a field name or a value you passed in. alternatives says what else you looked at
+4. After approval, test_mcp_server({ name }): waits for the result. If it says running, call it again, without sleeping. If only the test calls were wrong, test_mcp_server({ name, calls }) corrects them. That needs no approval unless the server has network, folders or secrets
 5. propose_mcp_registration({ name, hosts: ["pi"], reason }): the test result is attached by itself
 After the second approval the server is ready at the user's next message as aef-NAME. No restart is needed.
 To write one yourself: create_mcp_server({ name, code, calls, why_not_existing, requirements?, permissions? }), then steps 4 and 5. To stop one: remove_mcp({ name, reason }).

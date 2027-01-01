@@ -73,6 +73,7 @@ function facts(p) {
       add("Where", p.hosts.map((h) => ({ pi: "Pi", "claude-code": "Claude Code" })[h]).join(", "));
       add("Made by", p.source.type === "custom" ? "The agent. The code is on this page." : `${p.source.identifier} ${p.source.version}`);
       add("Test result", `${p.runs.filter((r) => r.passed).length} of ${many(p.runs.length, "test call")} passed in a container${p.permissions.network && !p.tested_with_network ? ", without the network it asks for" : ""}.`);
+      add("Test calls", p.first_calls && "Changed by the agent after you allowed the download. Compare both versions on this page.");
       add("Known security holes", p.vulnerabilities.length ? `${p.vulnerabilities.length} in its ${p.packages.length} packages: ${p.vulnerabilities.slice(0, 5).map((v) => `${v.package} ${v.version} (${v.id})`).join(", ")}` : `None known in its ${many(p.packages.length, "package")}`);
       add("Warning", p.warnings.join(" "));
       add("Its own code", p.inspection.map((i) => `${i.what} (${i.times}×, first in ${i.first})`).join(", "));
@@ -111,6 +112,7 @@ function proof(p) {
       return pre(`${name}\n\n${description ?? ""}\n\n${JSON.stringify(rest, null, 2)}`, "whole");
     }));
     box.append(el("h4", { textContent: "Test calls" }), ...p.runs.map((r) => el("figure", {}, el("pre", { className: "cmd", textContent: `${r.tool} ${JSON.stringify(r.arguments)}` }), el("pre", { textContent: r.answer }), el("figcaption", { textContent: `${r.passed ? "Passed" : "Failed"}: the answer must contain “${r.expect}”.` }))));
+    if (p.first_calls) box.append(el("h4", { textContent: "The test calls you allowed first" }), ...p.first_calls.map((c) => pre(`${c.tool} ${JSON.stringify(c.arguments)}\nmust contain: ${c.expect}`, "cmd")));
     if (p.source.type === "custom") box.append(el("h4", { textContent: "The exact code you sign" }), pre(p.source.code, "whole"));
     box.append(el("h4", { textContent: "How it starts" }), pre([...p.command, ...p.arguments].join(" "), "cmd"), pre(`Image ${p.image}`));
   }
@@ -155,7 +157,7 @@ function card(p, hasKey) {
 }
 
 const WORDS = {
-  "mcp-install": "This exact version may be downloaded, built and tried in a closed container. Your agent cannot use it until you approve a second time.",
+  "mcp-install": "This exact version may be downloaded, built and tried in a closed container. Your agent may correct the test calls if the server has no network, folders or secrets. It cannot use the server until you approve a second time.",
   mcp: "Your agent can use these tools, in Pi from your next message and in Claude Code from its next session, with exactly the permissions shown. Revoking stops them at the next call.",
   skill: "This exact text goes into use in your next session. Revoking brings back the version before it.",
   improvement: "This allows work on the idea. Nothing is installed or changed.",
@@ -331,7 +333,7 @@ async function load() {
   const names = { experience: "Experiences", capability: "Recurring problems", skill: "Skills found", knowledge: "Approved knowledge" };
   $("memory").replaceChildren(...Object.entries(names).flatMap(([key, name]) => [el("dt", { textContent: name }), el("dd", { textContent: data.memory[key] ?? 0 })]));
   const titles = Object.fromEntries(data.proposals.map((p) => [p.id, p.title]));
-  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note", "skill tested": "Skill tested", "servers searched": "Searched for a server", "server tested": "Server tested", "passkey added": "Passkey added", "passkey removed": "Passkey removed", "passphrase changed": "Passphrase changed" };
+  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note", "skill tested": "Skill tested", "servers searched": "Searched for a server", "server tested": "Server tested", "test calls corrected": "The agent corrected test calls", "passkey added": "Passkey added", "passkey removed": "Passkey removed", "passphrase changed": "Passphrase changed" };
   const activity = (a) => `${verbs[a.action] ?? a.action}${a.detail.proposal ? `: ${titles[a.detail.proposal] ?? a.detail.proposal}` : a.detail.server ? `: ${a.detail.server}` : a.detail.query ? `: ${a.detail.query}` : ""}`;
   $("audit").replaceChildren(...data.audit.slice(0, 6).map((a) => el("li", {}, activity(a), el("time", { dateTime: a.at, textContent: new Date(a.at).toLocaleString() }))));
   $("integrity").textContent = data.integrity.length ? "The record was altered" : data.key ? `Record intact. Key ${data.key.fingerprint}` : "Record intact. No owner key yet";

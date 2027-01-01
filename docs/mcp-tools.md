@@ -33,7 +33,7 @@ Start with `aef mcp` (stdio). Thirty-two tools, all working. None can approve, r
 | `evaluate_mcp` | `registry`, `identifier`, `version?` | Facts, concerns and known holes |
 | `propose_mcp_installation` | `name`, `registry`, `identifier`, `calls`, `reason`, `alternatives`, `version?`, `permissions?`, `arguments?`, `evidence?` | Files a proposal |
 | `create_mcp_server` | `name`, `code`, `calls`, `why_not_existing`, `requirements?`, `permissions?`, `arguments?` | Keeps a draft |
-| `test_mcp_server` | `name` | Starts a test, or returns its result |
+| `test_mcp_server` | `name`, `calls` (optional) | Starts a test, or returns its result. `calls` corrects wrong test calls |
 | `propose_mcp_registration` | `name`, `reason`, `hosts`, `evidence?` | Files a proposal |
 | `remove_mcp` | `name`, `reason` | Files a proposal |
 

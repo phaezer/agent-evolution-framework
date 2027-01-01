@@ -19,7 +19,7 @@ from psycopg.types.json import Jsonb
 
 from aef import acquire, workshop
 from aef.adapters.registry import ADAPTERS, adapter
-from aef.core.mcp.rules import HOSTS, active_servers, check_calls, check_name, check_permissions, check_source, hidden, next_version
+from aef.core.mcp.rules import HOSTS, active_servers, check_calls, check_name, check_permissions, check_source, harmless, hidden, next_version
 from aef.core.redact import redact
 from aef.relay import Relay, serve
 from aef.schemas import MAX_REASON, digest
@@ -161,7 +161,33 @@ class Servers:
         if not allowed:
             raise ValueError(f"There is nothing to test under the name {name}. Write one with create_mcp_server, or wait until the owner allows the download.")
         _, pid, content = max(allowed, key=lambda a: a[0])
-        return {key: content[key] for key in ("server", "source", "permissions", "arguments", "calls", "alternatives")} | {"install": pid}
+        draft = {key: content[key] for key in ("server", "source", "permissions", "arguments", "calls", "alternatives")} | {"install": pid}
+        corrected = self._corrected(pid)
+        if harmless(content["permissions"]) and corrected.exists():
+            draft["calls"] = json.loads(corrected.read_text())
+            check_calls(draft["calls"])
+        return draft
+
+    def _corrected(self, install: str) -> Path:
+        """Test calls changed after the first signature. Kept beside what was signed, never in its place."""
+        return self.drafts / f"{install}.calls.json"
+
+    @traced
+    def correct_calls(self, name: str, calls: list[dict[str, Any]]) -> None:
+        """New test calls without asking the owner, who sees them before the server can be used."""
+        check_calls(calls)
+        draft = self.draft(name)
+        if calls == draft["calls"]:
+            return
+        if draft["install"] is None:
+            (self.drafts / f"{name}.json").write_text(json.dumps(draft | {"calls": calls}, indent=2))
+        elif harmless(draft["permissions"]):
+            self.drafts.mkdir(mode=0o700, exist_ok=True)
+            self._corrected(draft["install"]).write_text(json.dumps(calls, indent=2))
+        else:
+            raise ValueError("This server has network, folders or secrets, so the owner has to approve other test calls. File propose_mcp_installation again with them.")
+        with self.service.connect() as conn:
+            self.service._audit(conn, "agent", "test calls corrected", {"server": name})
 
     # Testing
 
@@ -205,11 +231,13 @@ class Servers:
         except ValueError:
             return {"status": "running", "log": self._log(), "next": "Call this again. It waits for the result."}
         if done := self.last_build(draft):
-            again = "Correct the code or calls with create_mcp_server, then test again."
-            if draft["install"]:
-                again = "It cannot be registered yet, and testing again gives the same result. If the calls were wrong, file propose_mcp_installation again with calls that fit the tools and answers shown here. The owner has to approve that."
+            again = "It cannot be registered yet. If the calls were wrong, call test_mcp_server again with calls that fit the tools and answers shown here. No approval is needed for that."
+            if draft["install"] is None:
+                again += " If the code is wrong, correct it with create_mcp_server."
+            elif not harmless(draft["permissions"]):
+                again = "It cannot be registered yet, and testing again gives the same result. If the calls were wrong, file propose_mcp_installation again with calls that fit the tools and answers shown here. The owner has to approve that, because this server has permissions."
             after = f'propose_mcp_registration({{"name": "{draft["server"]}", "hosts": [...], "reason": "..."}})' if done["passed"] else again
-            return {"status": "finished", **{key: done[key] for key in ("id", "passed", "runs", "vulnerabilities", "inspection", "warnings")}, "tools": [t["name"] for t in done["tools"]], "next": after}
+            return {"status": "finished", **{key: done[key] for key in ("id", "passed", "runs", "vulnerabilities", "inspection", "warnings")}, "tools": [{"name": t["name"], "takes": t.get("inputSchema", {}).get("properties", {})} for t in done["tools"]], "next": after}
         failed = self.service.home / "mcp-test.json"
         last = json.loads(failed.read_text()) if failed.exists() else {}
         if last.get("draft") == digest(draft) and last.get("error"):
@@ -274,11 +302,13 @@ class Servers:
             rows = self.service._cited(conn, evidence) if evidence else []
             trust = self.service.trust(conn)
             current = active_servers(trust).get(name)
+            first = trust[draft["install"]]["content"]["calls"] if draft["install"] else draft["calls"]
             return self._file(
                 trust, conn, name, "register", f"{'Update' if current else 'Use'} the server {name}", reason, author,
                 {key: draft[key] for key in ("source", "permissions", "arguments", "install", "alternatives")}
                 | {key: build[key] for key in ("image", "command", "tools", "packages", "vulnerabilities", "inspection", "warnings", "runs", "tested_with_network")}
-                | {"build": build["id"], "hosts": sorted(set(hosts)), "evidence": sorted({e.id for e in rows})},
+                | {"build": build["id"], "hosts": sorted(set(hosts)), "evidence": sorted({e.id for e in rows})}
+                | ({"first_calls": first} if first != draft["calls"] else {}),
             )  # fmt: skip
 
     @traced
@@ -293,7 +323,7 @@ class Servers:
             if old is None or version >= current["server_version"]:
                 raise ValueError(f"{name} has no earlier approved version {version}.")
             keep = ("source", "permissions", "arguments", "install", "alternatives", "image", "command", "tools", "packages", "vulnerabilities", "inspection", "warnings", "runs", "tested_with_network", "build", "hosts", "evidence")
-            return self._file(trust, conn, name, "rollback", f"Go back to version {version} of the server {name}", reason, author, {key: old[key] for key in keep})
+            return self._file(trust, conn, name, "rollback", f"Go back to version {version} of the server {name}", reason, author, {key: old[key] for key in (*keep, "first_calls") if key in old})
 
     @traced
     def remove(self, name: str, reason: str, author: str = "agent") -> str:
