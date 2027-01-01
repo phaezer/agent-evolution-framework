@@ -5,6 +5,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import shutil
 import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -67,37 +68,55 @@ class Repository:
         self.git("checkout", "-q", branch) if known else self.git("checkout", "-q", "-b", branch, "main")
         try:
             (self.root / "proposals" / f"{proposal_id}.json").write_text(pretty(content))
+            if content["kind"] == "skill" and content["action"] != "deprecate":
+                self._write({f"skills/{content['skill']}/SKILL.md": content["text"]})
             self._commit(f"Propose {proposal_id} v{version}", {"AEF-Proposal": proposal_id, "AEF-Content-Hash": content_hash, "AEF-Evidence": ",".join(content.get("evidence", [])[:20])})
         finally:
             self.git("checkout", "-q", "main")
 
-    def decide(self, item: dict[str, Any], content: dict[str, Any], config: dict[str, Any]) -> None:
+    def decide(self, item: dict[str, Any], content: dict[str, Any], config: dict[str, Any], skills: dict[str, str]) -> None:
         record = item["record"]
-        trailers = {"AEF-Decision": item["hash"], "AEF-Proposal": record["proposal"]}
         branch = f"proposal/{record['proposal']}"
-        if record["action"] == "approve" and self.git("branch", "--list", branch).strip():
-            self.git("merge", "-q", "--no-ff", "-X", "theirs", "-m", f"Merge {record['proposal']}", "-m", "\n".join(f"{k}: {v}" for k, v in trailers.items()), branch)
+        merging = record["action"] == "approve" and bool(self.git("branch", "--list", branch).strip())
+        if merging:
+            # The branch is joined for its history only. Every file below is written from what the owner signed.
+            self.git("merge", "-q", "--no-ff", "--no-commit", "-s", "ours", branch)
         (self.root / "proposals" / f"{record['proposal']}.json").write_text(pretty(content))
         (self.root / "decisions" / f"{record['seq']:05d}.json").write_text(pretty(item))
         (self.root / CONFIG).write_text(pretty(config))
-        self._commit(f"{record['action'].capitalize()} {record['proposal']}", trailers)
+        for folder in (self.root / "skills").iterdir():
+            if folder.is_dir() and not folder.is_symlink():
+                shutil.rmtree(folder)
+            elif folder.name != ".gitkeep":
+                folder.unlink()
+        self._write(skills)
+        self._commit(f"{record['action'].capitalize()} {record['proposal']}", {"AEF-Decision": item["hash"], "AEF-Proposal": record["proposal"]})
+
+    def _write(self, files: dict[str, str]) -> None:
+        for path, text in files.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(text)
 
     def decisions(self) -> list[dict[str, Any]]:
         return [json.loads(file.read_text()) for file in sorted((self.root / "decisions").glob("*.json"))]
 
-    def check(self, decided: dict[str, dict[str, Any]], hashes: set[str], config: dict[str, Any]) -> list[str]:
+    def check(self, decided: dict[str, dict[str, Any]], hashes: set[str], config: dict[str, Any], skills: dict[str, str]) -> list[str]:
         """Compare the record with what the signed decisions allow. Returns every difference."""
         problems = []
         if self.git("status", "--porcelain").strip():
             problems.append("The git record has changes nobody committed.")
         expected = {f"{folder}/.gitkeep" for folder in FOLDERS} | {CONFIG}
         expected |= {f"proposals/{pid}.json" for pid in decided} | {f"decisions/{n:05d}.json" for n in range(1, len(hashes) + 1)}
+        expected |= set(skills)
         for extra in sorted(set(self.git("ls-tree", "-r", "--name-only", "main").split()) - expected):
             problems.append(f"{extra} is in the git record without a signed decision.")
         for pid, content in decided.items():
             file = self.root / "proposals" / f"{pid}.json"
             if not file.exists() or file.read_text() != pretty(content):
                 problems.append(f"proposals/{pid}.json differs from what was signed.")
+        for path, text in skills.items():
+            if not (self.root / path).is_file() or (self.root / path).read_text() != text:
+                problems.append(f"{path} differs from what was signed.")
         if (self.root / CONFIG).read_text() != pretty(config):
             problems.append("The configuration differs from what was signed.")
         log = self.git("log", "--first-parent", "main", "--format=%h%x1f%(trailers:key=AEF-Decision,valueonly,separator=%x2C)%x1f%(trailers:key=AEF-Genesis,valueonly,separator=%x2C)")

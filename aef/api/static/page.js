@@ -31,6 +31,15 @@ function row(problem, sessions, link) {
   return node;
 }
 
+function trialText(trials) {
+  const t = trials[0];
+  if (!t) return "Not tested yet. You would be approving it on its text alone.";
+  if (!t.intact) return "The stored result was altered. Do not rely on it.";
+  const { result, before, after, not_counted: lost } = t.summary;
+  const words = { better: "Better than today", worse: "Worse than today", "no difference": "No difference from today", unfinished: "The test did not finish" }[result];
+  return `${words}. Passed ${after.passed} of ${many(after.runs, "run")} with it, ${before.passed} of ${before.runs} without this change.${lost ? ` ${many(lost, "run")} could not be counted.` : ""} Model: ${t.model}.`;
+}
+
 function facts(p) {
   const list = el("dl", { className: "facts" });
   const add = (name, value) => value && list.append(el("dt", { textContent: name }), el("dd", { textContent: value }));
@@ -40,19 +49,30 @@ function facts(p) {
     add("What you gain", p.benefit);
     add("Kind of problem", p.class[0].toUpperCase() + p.class.slice(1));
     add("Confidence", `${Math.round(p.confidence * 100)}%, from ${many(p.frequency, "separate session")}`);
+  } else if (p.kind === "skill") {
+    add("Why", p.reason);
+    add("When the agent uses it", p.description);
+    add("Needs", p.dependencies.join(", "));
+    add("Version", `${p.skill_version}`);
+    add("Test result", p.action === "deprecate" ? "" : trialText(p.trials));
   } else {
     add("Statement", p.statement);
     add("Reason", p.reason);
     add("Replaces", p.replaces);
     add("New settings", p.config && Object.entries(p.config).map(([k, v]) => `${k} = ${v}`).join(", "));
   }
-  add("Written by", { agent: "The agent, in its own words", rules: "Fixed rules, no model", owner: "You" }[p.author]);
+  add("Written by", { agent: "The agent, in its own words", rules: "Fixed rules, no model", owner: "You", cli: "Someone at the command line" }[p.author]);
   add("Your decision", p.decided && `${p.status[0].toUpperCase() + p.status.slice(1)} on ${day(p.decided.at)}${p.decided.reason ? `. ${p.decided.reason}` : ""}`);
   return list;
 }
 
 function proof(p) {
   const box = el("div", { className: "proof" });
+  if (p.kind === "skill") {
+    if (p.difference) box.append(el("h4", { textContent: "What changes" }), el("figure", {}, el("pre", { textContent: p.difference })));
+    box.append(el("h4", { textContent: "The exact text you sign" }), el("figure", {}, el("pre", { className: "whole", textContent: p.text })));
+    box.append(el("h4", { textContent: many(p.tests.length, "test") }), ...p.tests.map((t) => el("figure", {}, el("pre", { textContent: `${t.name}\n\n${t.prompt}` }), el("pre", { className: "cmd", textContent: t.check }))));
+  }
   if (p.proof.length) box.append(el("h4", { textContent: p.evidence.length > p.proof.length ? `Proof: the latest ${p.proof.length} of ${p.evidence.length}` : `Proof: ${many(p.proof.length, "recorded failure")}` }));
   for (const e of p.proof) {
     const good = e.source === "matches the session file";
@@ -89,6 +109,7 @@ function card(p, hasKey) {
 }
 
 const WORDS = {
+  skill: "This exact text goes into use in your next session. Revoking brings back the version before it.",
   improvement: "This allows work on the idea. Nothing is installed or changed.",
   knowledge: "From now on the agent is told this as approved knowledge.",
   consolidation: "This statement stands in for the memories listed. Revoking brings them back.",
@@ -100,7 +121,7 @@ function sign(proposal, action) {
   pending = { proposal, action };
   const label = action[0].toUpperCase() + action.slice(1);
   $("signhead").textContent = `${label}: ${proposal.title}`;
-  $("signtext").textContent = action === "approve" ? WORDS[proposal.kind] : action === "reject" ? "It is not proposed again. This cannot be undone." : "The approval ends and its effect is undone. This cannot be undone.";
+  $("signtext").textContent = action === "approve" ? (proposal.action === "deprecate" ? "The agent stops using this skill. Revoking brings it back." : WORDS[proposal.kind]) : action === "reject" ? "It is not proposed again. This cannot be undone." : "The approval ends and its effect is undone. This cannot be undone.";
   $("signbutton").textContent = `${label} and sign`;
   $("signform").reset();
   $("signform").querySelector(".formerror").textContent = "";
@@ -149,11 +170,15 @@ async function load() {
   $("waiting").replaceChildren(...(waiting.length ? waiting.map((p) => card(p, data.key)) : [el("p", { className: "nothing", textContent: "Nothing is waiting. A proposal appears when the same failure shows up in two separate sessions." })]));
   $("decidedwrap").hidden = !decided.length;
   $("decided").replaceChildren(...decided.map((p) => card(p, data.key)));
+  $("skills").replaceChildren(...(data.skills.length ? data.skills.map((s) => {
+    const { before, after, failure } = s.performance;
+    return el("li", {}, `${s.name}, version ${s.version}`, failure.length ? el("small", { textContent: `The failure behind it: in ${before.with_the_failure} of ${many(before.sessions, "session")} before, ${after.sessions ? `${after.with_the_failure} of ${after.sessions} since` : "no sessions since"}.` }) : null);
+  }) : [el("li", { textContent: "None yet. Only skills you approve appear here." })]));
   $("knowledge").replaceChildren(...(data.knowledge.length ? data.knowledge.map((k) => el("li", { textContent: k.statement })) : [el("li", { textContent: "None yet. Only facts you approve appear here." })]));
   const names = { experience: "Experiences", capability: "Recurring problems", skill: "Skills found", knowledge: "Approved knowledge" };
   $("memory").replaceChildren(...Object.entries(names).flatMap(([key, name]) => [el("dt", { textContent: name }), el("dd", { textContent: data.memory[key] ?? 0 })]));
   const titles = Object.fromEntries(data.proposals.map((p) => [p.id, p.title]));
-  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note" };
+  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note", "skill tested": "Skill tested" };
   const activity = (a) => `${verbs[a.action] ?? a.action}${a.detail.proposal ? `: ${titles[a.detail.proposal] ?? a.detail.proposal}` : ""}`;
   $("audit").replaceChildren(...data.audit.slice(0, 6).map((a) => el("li", {}, activity(a), el("time", { dateTime: a.at, textContent: new Date(a.at).toLocaleString() }))));
   $("integrity").textContent = data.integrity.length ? "The record was altered" : data.key ? `Record intact. Key ${data.key.fingerprint}` : "Record intact. No owner key yet";

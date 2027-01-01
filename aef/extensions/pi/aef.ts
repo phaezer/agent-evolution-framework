@@ -13,6 +13,12 @@ const program = process.env.AEF_BIN ?? beside ?? "aef";
 export default function (pi: ExtensionAPI) {
   pi.registerMcpServer("aef", { command: program, args: ["mcp"], exposure: "direct" });
 
+  // Only skills whose files are exactly what the owner signed. No answer means no skills.
+  pi.on("resources_discover", async () => {
+    const found = await pi.exec(program, ["skill", "paths"], { timeout: 5000 }).catch(() => undefined);
+    return { skillPaths: found?.code === 0 ? found.stdout.split("\n").filter(Boolean) : [] };
+  });
+
   pi.on("before_agent_start", async (event) => {
     if (!event.prompt?.trim()) return;
     // Memory is a help, never a blocker: a failure or a slow answer leaves the prompt as it was.

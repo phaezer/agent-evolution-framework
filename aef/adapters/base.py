@@ -27,6 +27,10 @@ class RuntimeAdapter(Protocol):
         """Skills installed for this host, as name, description and path."""
         ...
 
+    def run_task(self, container: str, prompt: str, skills: Path | None, model: str) -> dict[str, Any]:
+        """Do one task with every tool call inside the container. Returns finished, skill_read, cost and note."""
+        ...
+
 
 def read_jsonl(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
     """Yield (line number, entry). A half-written last line is skipped, not fatal."""

@@ -2,11 +2,11 @@
 
 ## Who may do what
 
-| Level | Actions | In Phase 1 |
+| Level | Actions | How |
 |---|---|---|
 | 0 | Reflect, analyse, search, propose, store unreviewed notes | Automatic |
-| 1 | Sandboxed experiments | Not built |
-| 2 | Knowledge, merging and pruning memories, skill ideas | Your passphrase |
+| 1 | Sandboxed experiments | Automatic, in containers without network. See [skills](skills.md) |
+| 2 | Knowledge, merging and pruning memories, skills | Your passphrase |
 | 3 | Settings, tools, permissions, network | Your passphrase |
 
 A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve. Approving an improvement allows work on it and installs nothing.
@@ -32,6 +32,7 @@ A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves ar
 | A revocation is deleted from one copy | The other copy still counts |
 | A page in your browser posts a decision | Refused: other origin, and no passphrase |
 | Log text holds instructions | It never enters a prompt by itself. Search results call it untrusted |
+| A skill file is changed after approval | It is not loaded, and `aef verify` names it |
 | Secrets in logs | Removed by pattern before storage |
 
 ## Limits
@@ -40,6 +41,7 @@ A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves ar
 - Changing both copies of the chain together, by cutting decisions off the end, is not detected by the chain. The audit log shows a gap unless it is rebuilt too.
 - Until you make your key, another program could make one first. Do it right after `aef up`. The page shows the key's fingerprint.
 - A program that changes AEF's own code, or records your typing, can learn the passphrase. Full protection needs a separate user account.
+- An agent with a shell can store a false skill test result. It still cannot approve the skill.
 - An agent can write a false session file and read it in. The page compares proof with the session file, which shows that the file says so, not that it is true.
 
 ## Undo

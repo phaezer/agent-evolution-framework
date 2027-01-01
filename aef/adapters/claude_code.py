@@ -24,6 +24,9 @@ class ClaudeCodeAdapter:
     def skills(self) -> list[dict[str, str]]:
         return read_skills(Path("~/.claude/skills").expanduser())
 
+    def run_task(self, container: str, prompt: str, skills: Path | None, model: str) -> dict[str, Any]:
+        raise ValueError("Skills are tested with Pi. Claude Code has no way yet to run its tools in the test container.")
+
     def parse(self, path: Path) -> Session | None:
         session_id = started = cwd = ""
         events: list[Event] = []

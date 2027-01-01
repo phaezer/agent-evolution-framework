@@ -1,4 +1,4 @@
-# Agent Evolution Framework (AEF), Phase 1
+# Agent Evolution Framework (AEF)
 
 AEF reads what your coding agent really did and finds the failures that keep coming back, each with the log lines that prove it. It proposes a fix only when the same failure shows up in two or more separate sessions, and only you can approve one.
 
@@ -30,7 +30,7 @@ For one run:
 pi -e "$(aef extension)"
 ```
 
-For every run, and only if you decide to: `pi install "$(aef extension)"`. The extension adds fitting notes before a task, reads the session after it, and connects the MCP server.
+For every run, and only if you decide to: `pi install "$(aef extension)"`. The extension loads the skills you approved, adds fitting notes before a task, reads the session after it, and connects the MCP server.
 
 Any other MCP client can start the server with `aef mcp`.
 
@@ -46,16 +46,19 @@ Any other MCP client can start the server with `aef mcp`.
 | `aef search "<text>"` | Search memory |
 | `aef proposals`, `aef show <id>` | Proposals, and one with its proof |
 | `aef approve`, `reject`, `revoke <id>` | Decide. Asks for your passphrase |
+| `aef skill list`, `show`, `compare` | Skills, their versions and test results |
+| `aef skill create`, `modify`, `rollback`, `deprecate` | Draft a change to a skill. You still approve it |
+| `aef skill test <id> --model M` | Try a draft with and without it, in containers. Costs model usage |
 | `aef config [name=value]` | Show or change settings. A change asks for your passphrase |
 | `aef verify` | Check that nothing was altered |
 
 ## Good to know
 
-- Approving an idea allows work on it. It installs nothing. Building and testing skills is Phase 2.
+- Approving an idea allows work on it and installs nothing. Approving a skill puts its text to use in Pi sessions that have the extension.
 - AEF sees failures the host recorded. A failed command hidden by `; true` or `|| echo` counts as a success.
 - Secrets are removed before anything is stored, by pattern. An unusual secret format can slip through, so treat `~/.aef` as private.
 - An agent running as your own user can delete or break this data. It cannot forge your approval, and `aef verify` shows changes. [docs/governance.md](docs/governance.md) lists the limits.
 
 ## More
 
-[Phase 1 results](docs/phase-1.md) · [Architecture](docs/architecture.md) · [Reflection](docs/reflection.md) · [Memory and schema](docs/memory.md) · [Governance and security](docs/governance.md) · [MCP tools](docs/mcp-tools.md) · [Adapters](docs/adapters.md) · [Developing](docs/developing.md)
+[Skills](docs/skills.md) · [Phase 1 results](docs/phase-1.md) · [Phase 2 results](docs/phase-2.md) · [Architecture](docs/architecture.md) · [Reflection](docs/reflection.md) · [Memory and schema](docs/memory.md) · [Governance and security](docs/governance.md) · [MCP tools](docs/mcp-tools.md) · [Adapters](docs/adapters.md) · [Developing](docs/developing.md)

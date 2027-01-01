@@ -75,6 +75,32 @@ def parser() -> argparse.ArgumentParser:
         decide.add_argument("--reason", default="")
     config = sub.add_parser("config", help="show the settings, or change one (asks for your passphrase)")
     config.add_argument("change", nargs="?", help="name=value")
+    skill = sub.add_parser("skill", help="list, draft, test, compare and retire skills").add_subparsers(dest="action", required=True)
+    skill.add_parser("list", help="skills in use and drafts")
+    skill.add_parser("paths", help="print the folders a host may load")
+    one = skill.add_parser("show", help="one skill with its tests, results and history")
+    one.add_argument("name")
+    one.add_argument("--version", type=int)
+    for name, text in (("create", "draft a new skill"), ("modify", "draft a new version")):
+        draft = skill.add_parser(name, help=text)
+        draft.add_argument("file", type=Path, help="the SKILL.md")
+        draft.add_argument("--tests", type=Path, required=name == "create", help="JSON list of {name, prompt, files, check}")
+        draft.add_argument("--reason", required=True)
+    test = skill.add_parser("test", help="run a draft's tests with and without it (uses a paid model)")
+    test.add_argument("id")
+    test.add_argument("--model", default=os.environ.get("AEF_TRIAL_MODEL"), help="provider/model")
+    test.add_argument("--repeats", type=int, default=3)
+    both = skill.add_parser("compare", help="compare two versions")
+    both.add_argument("name")
+    both.add_argument("first", type=int)
+    both.add_argument("second", type=int)
+    back = skill.add_parser("rollback", help="propose going back to an earlier version")
+    back.add_argument("name")
+    back.add_argument("version", type=int)
+    back.add_argument("--reason", required=True)
+    stop = skill.add_parser("deprecate", help="propose to stop using a skill")
+    stop.add_argument("name")
+    stop.add_argument("--reason", required=True)
     sub.add_parser("verify", help="check that nothing was altered")
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("extension", help="print where the Pi extension is")
@@ -83,6 +109,37 @@ def parser() -> argparse.ArgumentParser:
     demo = sub.add_parser("demo", help="try it on made-up sessions, apart from your own data")
     demo.add_argument("--port", type=int, default=8378)
     return main
+
+
+def _skill(args: argparse.Namespace, service: Service) -> None:
+    skills = service.skills
+    match args.action:
+        case "list":
+            for s in skills.list():
+                print(f"{s['name']}  v{s['version']}  {s['status']}  {s.get('proposal', '')}".rstrip())
+        case "paths":
+            print("\n".join(str(path) for path in skills.paths()))
+        case "show":
+            _show(skills.read(args.name, args.version))
+        case "create" | "modify":
+            tests = json.loads(args.tests.read_text()) if args.tests else None
+            # Anyone with a shell can run this, so the draft never claims to be the owner's.
+            made = skills.create(args.file.read_text(), tests or [], args.reason, [], author="cli") if args.action == "create" else skills.modify(args.file.read_text(), args.reason, tests, author="cli")
+            print(f"{made} is waiting. Test it: aef skill test {made} --model provider/model")
+        case "test":
+            from aef.trial import run_trial
+
+            if not args.model:
+                raise ValueError("Name the model with --model provider/model.")
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # So that the container is removed then too.
+            summary = run_trial(service, args.id, args.model, args.repeats, say=lambda text: print(text, flush=True))["summary"]
+            print(f"Result: {summary['result']}. Passed {summary['after']['passed']} of {summary['after']['runs']} with the proposed text, {summary['before']['passed']} of {summary['before']['runs']} as it is today.")
+        case "compare":
+            _show(skills.compare(args.name, args.first, args.second))
+        case "rollback":
+            print(f"{skills.rollback(args.name, args.version, args.reason, 'cli')} is waiting for the owner.")
+        case "deprecate":
+            print(f"{skills.deprecate(args.name, args.reason, 'cli')} is waiting for the owner.")
 
 
 def run(args: argparse.Namespace, service: Service) -> int:
@@ -137,6 +194,8 @@ def run(args: argparse.Namespace, service: Service) -> int:
                 _show(service.set_config({name: number}, _passphrase()))
             else:
                 _show(service.config())
+        case "skill":
+            _skill(args, service)
         case "verify":
             if broken := service.verify():
                 print("\n".join(broken))

@@ -11,7 +11,7 @@ GENESIS = "0" * 64
 TRANSITIONS = {("proposed", "approve"): "approved", ("proposed", "reject"): "rejected", ("approved", "revoke"): "revoked"}
 LEVELS = {
     0: "Automatic: reflect, analyse, retrieve, propose",
-    1: "Sandbox only (not part of Phase 1)",
+    1: "Sandbox only: drafts and tests",
     2: "Your approval: skills, knowledge, memory changes",
     3: "Your explicit approval: tools, permissions, network, configuration",
 }

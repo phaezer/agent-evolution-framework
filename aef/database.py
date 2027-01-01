@@ -62,7 +62,7 @@ class Database:
             conn.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
             conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}, {}").format(agent, owner))
             conn.execute(sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA public TO {}, {}").format(agent, owner))
-            conn.execute(sql.SQL("GRANT INSERT ON sessions, evidence, memories, proposals, audit TO {}, {}").format(agent, owner))
+            conn.execute(sql.SQL("GRANT INSERT ON sessions, evidence, memories, proposals, audit, trials TO {}, {}").format(agent, owner))
             conn.execute(sql.SQL("GRANT UPDATE ON sessions TO {}").format(agent))
             conn.execute(sql.SQL("GRANT UPDATE (recovered) ON evidence TO {}").format(agent))
             conn.execute(sql.SQL("GRANT INSERT ON decisions TO {}").format(owner))

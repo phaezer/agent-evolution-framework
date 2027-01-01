@@ -24,9 +24,11 @@ from aef.core.memory.embed import embedder
 from aef.core.memory.hygiene import compare
 from aef.core.redact import redact
 from aef.core.reflection import engine
+from aef.core.skills.rules import active_versions, difference
 from aef.database import Database
 from aef.repository import Repository, pretty
 from aef.schemas import Evidence, Session, digest
+from aef.skills import Skills, check_skill, skill_files
 from aef.telemetry import traced
 
 DEFAULT_CONFIG: dict[str, Any] = {"min_tasks": 2, "recall_min_score": 0.3, "recall_limit": 3}
@@ -63,6 +65,7 @@ class Service:
         self.database = Database(self.home)
         self.key = OwnerKey(self.home / "owner.key.json")
         self.repository = Repository(self.home / "repository")
+        self.skills = Skills(self)
 
     # Setup
 
@@ -456,13 +459,17 @@ class Service:
                 raise ValueError("Name memories that exist.")
         elif content["kind"] == "configuration":
             check_config(content["config"])
+        elif content["kind"] == "skill":
+            if content["evidence"]:
+                self._cited(conn, content["evidence"])
+            check_skill(content, self.trust(conn))
         else:
             raise ValueError(f"Unknown kind of proposal: {content['kind']}")
 
     def _file(self, conn: psycopg.Connection[dict[str, Any]], content: dict[str, Any], actor: str) -> tuple[str, bool]:
         """File a proposal, or a newer version of one still waiting. A decided proposal is left alone."""
         self._check_content(conn, content)
-        subject = content.get("signature") or content.get("statement") or content.get("config") or content.get("memories")
+        subject = content.get("subject") or content.get("signature") or content.get("statement") or content.get("config") or content.get("memories")
         pid = "P-" + digest([content["kind"], content["author"], subject])[:8]
         content_hash = digest({"id": pid, **content})
         with self._proposal_lock(conn):
@@ -577,6 +584,11 @@ class Service:
         with self.connect() as conn:
             item["proof"] = [e.to_dict() | {"source": self._source_check(e)} for e in self._evidence(conn, item["evidence"])[::-1][:25]]
             item["remembered"] = conn.execute("SELECT id, title, body FROM memories WHERE id = ANY(%s) ORDER BY id", [item.get("memories", [])]).fetchall()
+            trust = self.trust(conn)
+        if item["kind"] == "skill":
+            current = active_versions(trust).get(item["skill"])
+            item["trials"] = self.skills.trials(item["content_hash"])
+            item["difference"] = difference(current["text"], item["text"]) if current and item["status"] == "proposed" else ""
         return item
 
     def _source_check(self, item: Evidence) -> str:
@@ -637,7 +649,7 @@ class Service:
             for old in chain[len(self.repository.decisions()) :]:
                 (self.repository.root / "decisions" / f"{old['record']['seq']:05d}.json").write_text(pretty(old))
             after = self.trust_after(trust, item, content, row["version"])
-            self.repository.decide(item, content, self._config_from(after))
+            self.repository.decide(item, content, self._config_from(after), skill_files(after))
         return {"id": proposal_id, "status": after[proposal_id]["status"], "decision": item["hash"]}
 
     @staticmethod
@@ -681,7 +693,7 @@ class Service:
             if len(chain) != len(conn.execute("SELECT seq FROM decisions").fetchall()):
                 found.append("The database is missing signed decisions.")
             with self.repository.lock():
-                found += self.repository.check({pid: t["content"] for pid, t in trust.items()}, {i["hash"] for i in chain}, self._config_from(trust))
+                found += self.repository.check({pid: t["content"] for pid, t in trust.items()}, {i["hash"] for i in chain}, self._config_from(trust), skill_files(trust))
         return found
 
     def overview(self) -> dict[str, Any]:
@@ -694,8 +706,10 @@ class Service:
             counts = {r["category"]: r["n"] for r in conn.execute("SELECT category, count(DISTINCT key) AS n FROM memories GROUP BY category")}
         try:
             proposals, knowledge, config, problems = self.proposals(), self.knowledge(), self.config(), self.problems()
+            skills = [s | {"performance": self.skills.performance(s["name"])} for s in self.skills.list() if s["status"] == "approved"]
         except IntegrityError:
             proposals, knowledge, config, problems = [], [], DEFAULT_CONFIG, engine.find_problems(evidence)
+            skills = []
         counts["knowledge"] = len(knowledge)
         return {
             "sessions": sessions,
@@ -704,6 +718,7 @@ class Service:
             "problems": problems,
             "proposals": proposals,
             "knowledge": knowledge,
+            "skills": skills,
             "memory": counts,
             "config": config,
             "integrity": broken,

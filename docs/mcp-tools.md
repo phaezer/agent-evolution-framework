@@ -1,6 +1,6 @@
 # MCP tools
 
-Start with `aef mcp` (stdio). Sixteen tools, all working. None can approve, reject, revoke, delete or change settings.
+Start with `aef mcp` (stdio). Twenty-five tools, all working. None can approve, reject, revoke, delete or change settings.
 
 | Tool | Input | Returns |
 |---|---|---|
@@ -20,5 +20,14 @@ Start with `aef mcp` (stdio). Sixteen tools, all working. None can approve, reje
 | `identify_contradictions` | none | Pairs that repeat or clash |
 | `consolidate_memories` | `memories`, `title`, `statement` | Files a proposal |
 | `prune_memory` | `memories`, `reason` | Files a proposal |
+| `list_skills` | none | Skills in use and drafts |
+| `search_skills` | `query`, `limit?` | Skills made here and installed ones |
+| `read_skill` | `name`, `version?` | Text, tests, results, history, whether a test is running |
+| `create_skill` | `text`, `tests`, `reason`, `evidence`, `dependencies?` | Files a draft |
+| `modify_skill` | `text`, `reason`, `tests?`, `evidence?`, `dependencies?` | Files a draft |
+| `test_skill` | `proposal`, `model`, `repeats?` (1 or 2) | Starts a test, costs model usage |
+| `version_skill` | `name`, `first`, `second` | Changed lines and results |
+| `rollback_skill` | `name`, `version`, `reason` | Files a proposal |
+| `deprecate_skill` | `name`, `reason` | Files a proposal |
 
-Left out: `approve_improvement` and `reject_improvement` (see [governance](governance.md)), and `evaluate_improvement`, which needs something built to evaluate. That starts in Phase 2.
+Left out: `approve_improvement` and `reject_improvement` (see [governance](governance.md)), and `evaluate_improvement`. For skills, `test_skill` does that work.

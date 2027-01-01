@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +24,32 @@ class PiAdapter:
 
     def skills(self) -> list[dict[str, str]]:
         return read_skills(Path("~/.pi/agent/skills").expanduser(), Path("~/.agents/skills").expanduser())
+
+    def run_task(self, container: str, prompt: str, skills: Path | None, model: str) -> dict[str, Any]:
+        extension = Path(__file__).parents[1] / "extensions" / "trial" / "index.ts"
+        args = ["pi", "-ne", "-ns", "-nc", "-np", "--no-session", "--mode", "json", "--tools", "read,bash,edit,write", "--model", model, "-e", str(extension)]
+        if skills:
+            args += ["--skill", str(skills)]
+        env = {**os.environ, "AEF_TRIAL_CONTAINER": container, "AEF_TRIAL_SKILLS": str(skills or "")}
+        with tempfile.TemporaryDirectory(prefix="aef-task-") as empty:
+            try:
+                done = subprocess.run([*args, "-p", prompt], cwd=empty, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=600)
+            except subprocess.TimeoutExpired:
+                return {"finished": False, "skill_read": False, "cost": 0.0, "note": "The agent did not finish in 10 minutes."}
+        cost, read, last = 0.0, False, {}
+        for line in done.stdout.splitlines():
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if entry.get("type") != "message_end" or (entry.get("message") or {}).get("role") != "assistant":
+                continue
+            last = entry["message"]
+            cost += float(((last.get("usage") or {}).get("cost") or {}).get("total") or 0)
+            calls = [b for b in last.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+            read = read or any("SKILL.md" in json.dumps(b.get("arguments")) for b in calls)
+        finished = done.returncode == 0 and last.get("stopReason") == "stop"
+        return {"finished": finished, "skill_read": read, "cost": round(cost, 6), "note": "" if finished else str(last.get("errorMessage") or done.stderr.strip()[-300:] or "The agent stopped early.")}
 
     def parse(self, path: Path) -> Session | None:
         header: dict[str, Any] = {}

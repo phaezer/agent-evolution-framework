@@ -51,6 +51,7 @@ a.row:hover .what { text-decoration: underline; text-underline-offset: .2em; }
 .proof h4 { font-size: .9375rem; font-weight: 600; margin-bottom: .5rem; }
 .proof figure { margin-bottom: .75rem; background: var(--raised); border-left: 3px solid var(--signal); padding: .625rem .875rem; }
 .proof pre { font: .8125rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 11rem; overflow: auto; }
+.proof pre.whole { max-height: 24rem; }
 .proof pre.cmd { color: var(--soft); max-height: 4.5rem; margin-bottom: .375rem; }
 .proof figcaption { font-size: .8125rem; color: var(--soft); margin-top: .5rem; overflow-wrap: anywhere; }
 .proof .mismatch { color: var(--signal); font-weight: 600; }
@@ -76,10 +77,11 @@ dialog::backdrop { background: rgb(10 20 16 / .55); }
 dialog label { margin-top: 1rem; }
 dialog p { margin-top: .5rem; }
 
-.foot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem 2.5rem; }
+.foot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem 2.5rem; }
 .foot h2 { border-bottom: 2px solid var(--ink); padding-bottom: .5rem; }
 .foot ul, .foot ol { list-style: none; padding: 0; }
 .foot li { padding: .5rem 0; border-bottom: 1px solid var(--line); font-size: .9375rem; overflow-wrap: anywhere; }
+.foot small { display: block; color: var(--soft); font-size: .8125rem; }
 .foot time { display: block; color: var(--soft); font-size: .8125rem; }
 #memory { display: grid; grid-template-columns: 1fr auto; font-size: .9375rem; }
 #memory dt, #memory dd { padding: .5rem 0; border-bottom: 1px solid var(--line); margin: 0; font-variant-numeric: tabular-nums; }

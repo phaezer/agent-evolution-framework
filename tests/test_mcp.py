@@ -7,6 +7,15 @@ import sys
 from mcp import Client, StdioServerParameters
 
 EXPECTED = {
+    "list_skills",
+    "search_skills",
+    "read_skill",
+    "create_skill",
+    "modify_skill",
+    "test_skill",
+    "version_skill",
+    "rollback_skill",
+    "deprecate_skill",
     "reflect_on_session",
     "identify_capability_gap",
     "evaluate_approach",
@@ -35,7 +44,7 @@ def test_every_tool_works_and_none_decides(service):
             assert tools == EXPECTED
             assert not [t for t in tools if any(word in t for word in ("approve", "reject", "revoke", "config"))]
 
-            async def call(name, **arguments):
+            async def call(name, /, **arguments):
                 result = await client.call_tool(name, arguments)
                 assert not result.is_error, (name, result.content)
                 value = result.structured_content or {}
@@ -61,6 +70,22 @@ def test_every_tool_works_and_none_decides(service):
             await call("consolidate_memories", memories=[first["id"], second["id"]], title="Docs", statement="pandoc is missing")
             await call("prune_memory", memories=[first["id"]], reason="Old")
             assert await call("list_improvement_proposals", status="approved") == []
+
+            skill = "---\nname: word-files\ndescription: Make Word files without pandoc. Use for docx files.\n---\nUse textutil.\n"
+            tests = [{"name": "one", "prompt": "Make a docx", "check": "test -f a.docx"}]
+            made = await call("create_skill", text=skill, tests=tests, reason="pandoc is missing here", evidence=ids)
+            assert (await call("list_skills"))[0]["proposal"] == made["id"]
+            assert await call("search_skills", query="word files")
+            assert (await call("read_skill", name="word-files"))["in_use"] is False
+            assert (await call("version_skill", name="word-files", first=1, second=1))["difference"] == ""
+            for name, arguments in {
+                "modify_skill": {"text": skill, "reason": "A better way to do it"},
+                "rollback_skill": {"name": "word-files", "version": 1, "reason": "It was better before"},
+                "deprecate_skill": {"name": "word-files", "reason": "Not needed any more"},
+                "test_skill": {"proposal": waiting["id"], "model": "x/y"},
+            }.items():
+                answer = await client.call_tool(name, arguments)
+                assert answer.is_error and ("No approved skill" in str(answer.content) or "not a skill draft" in str(answer.content))
 
             refused = await client.call_tool("propose_improvement", {"signature": "access:gh"})
             assert refused.is_error and "two distinct tasks" in str(refused.content)
