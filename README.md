@@ -66,6 +66,9 @@ Any other MCP client can start the server with `aef mcp`.
 | `aef benchmark list`, `propose` | The tests that versions of a skill are compared on. You sign them |
 | `aef experiment skill <name> <files> --model M` | Compare new texts with today's, in containers. Costs model usage |
 | `aef experiment settings <label:name=value>` | Replay past sessions under other settings. Free |
+| `aef history show`, `propose` | The past sessions that methods are judged on. You sign them |
+| `aef experiment method recall\|gaps <files>` | Try new ways for AEF itself to choose. Free |
+| `aef methods` | How AEF makes its own choices now |
 | `aef experiment list`, `show`, `compare`, `promote` | Read old experiments, or propose a winner |
 | `aef config [name=value]` | Show or change settings. A change asks for your passphrase |
 | `aef verify` | Check that nothing was altered |
@@ -80,4 +83,4 @@ Any other MCP client can start the server with `aef mcp`.
 
 ## More
 
-[Skills](docs/skills.md) · [MCP servers](docs/mcp-servers.md) · [Phase 1 results](docs/phase-1.md) · [Phase 2 results](docs/phase-2.md) · [Phase 3 results](docs/phase-3.md) · [Experiments](docs/experiments.md) · [Phase 4 results](docs/phase-4.md) · [Architecture](docs/architecture.md) · [Reflection](docs/reflection.md) · [Memory and schema](docs/memory.md) · [Governance and security](docs/governance.md) · [MCP tools](docs/mcp-tools.md) · [Adapters](docs/adapters.md) · [Developing](docs/developing.md)
+[Skills](docs/skills.md) · [MCP servers](docs/mcp-servers.md) · [Phase 1 results](docs/phase-1.md) · [Phase 2 results](docs/phase-2.md) · [Phase 3 results](docs/phase-3.md) · [Experiments](docs/experiments.md) · [Phase 4 results](docs/phase-4.md) · [Methods](docs/methods.md) · [Phase 5 results](docs/phase-5.md) · [Architecture](docs/architecture.md) · [Reflection](docs/reflection.md) · [Memory and schema](docs/memory.md) · [Governance and security](docs/governance.md) · [MCP tools](docs/mcp-tools.md) · [Adapters](docs/adapters.md) · [Developing](docs/developing.md)

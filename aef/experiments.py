@@ -20,6 +20,7 @@ from aef.core.evaluation.metrics import summarize
 from aef.core.evaluation.replay import replay
 from aef.core.evaluation.rules import TODAY, active_benchmarks, check_labels, judge_effect, judge_replay, judge_runs, next_benchmark
 from aef.core.memory.embed import embedder
+from aef.core.meta.rules import active_history, active_methods
 from aef.core.redact import redact
 from aef.core.skills.rules import active_versions, check_tests, difference, parse_skill
 from aef.repository import pretty
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
 
 Say = Callable[[str], None]
 MODEL = re.compile(r"[\w.-]+/[\w./:@-]+")
-FOLLOWED = ("skill", "mcp", "knowledge", "consolidation", "configuration")  # Kinds whose approval changes how the agent works.
+FOLLOWED = ("skill", "mcp", "knowledge", "consolidation", "configuration", "method")  # Kinds whose approval changes how the agent works.
 
 
 def _reason(text: str) -> str:
@@ -209,6 +210,8 @@ class Experiments:
             raise ValueError(f"{candidate} was not better than today. The result was: {result}.")
         content, service = found["candidates"][candidate], self.service
         link = {"experiment": experiment, "candidate": candidate}
+        if found["kind"] == "method":
+            return service._propose_change({**service.methods.content(found["subject"], content), "reason": _reason(reason), **link}, author)
         if found["kind"] == "configuration":
             number = sum(p["kind"] == "configuration" for p in service.proposals()) + 1
             return service._propose_change({"kind": "configuration", "title": f"Change the settings (change {number})", "config": content, "signature": f"configuration:{number}", "reason": _reason(reason), "approval_level": 3, **link}, author)
@@ -221,16 +224,19 @@ class Experiments:
         """A proposal may name only an experiment that really favoured this exact text over what is in use now."""
         found = self.read(content["experiment"])
         arm = found["summary"]["arms"].get(content["candidate"], {})
-        proposed = content["text"] if content["kind"] == "skill" else content.get("config")
-        if not found["intact"] or arm.get("result") != "better" or found["candidates"].get(content["candidate"]) != proposed:
+        proposed = content.get({"skill": "text", "method": "code"}.get(content["kind"], "config"))
+        if not found["intact"] or found["kind"] != content["kind"] or found["subject"] != content.get({"skill": "skill", "method": "slot"}.get(content["kind"], ""), "settings") or arm.get("result") != "better" or found["candidates"].get(content["candidate"]) != proposed:
             raise ValueError("The experiment does not support this exact text.")
         if content["kind"] == "skill":
             current, benchmark = active_versions(trust).get(content["skill"]), active_benchmarks(trust).get(content["skill"])
             same = found["base"] == (current["proposal"] if current else None) and benchmark is not None and benchmark["content_hash"] == found["benchmark"]["content_hash"]
+        elif content["kind"] == "method":
+            method, history = active_methods(trust).get(content["slot"]), active_history(trust)
+            same = found["base"] == (method["proposal"] if method else None) and history is not None and history["content_hash"] == found["history"]["content_hash"] and found["config"] == self.service._config_from(trust)
         else:
             same = found["base"] == self.service._config_from(trust)
         if not same:
-            raise ValueError("What is in use, or its benchmark, changed since the experiment. Run it again.")
+            raise ValueError("What is in use, or what it was judged by, changed since the experiment. Run it again.")
 
     # After approval
 
@@ -293,4 +299,6 @@ class Experiments:
             "regressions": [e["proposal"] for e in effects if e["verdict"] == "worse" and not e["replaced"]],
             "experiments": self.list(limit),
             "benchmarks": self.benchmarks(),
+            "methods": self.service.methods.active(),
+            "history": self.service.methods.history(),
         }

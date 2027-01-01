@@ -43,6 +43,8 @@ EXPECTED = {
     "propose_benchmark",
     "compare_skill_candidates",
     "compare_settings",
+    "propose_history",
+    "compare_methods",
     "list_experiments",
     "promote_candidate",
 }

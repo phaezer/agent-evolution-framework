@@ -16,6 +16,8 @@ WORDS = {
     "consolidation": "This statement stands in for the memories listed. Revoking brings them back.",
     "prune": "These memories are no longer used. Revoking brings them back.",
     "configuration": "These settings take effect right away.",
+    "history": "New methods are judged on exactly these past sessions from now on. Nothing your agent uses changes.",
+    "method": "This exact code makes this choice from now on, in a closed container without network or files. It can only pick from failures already on record. If it fails, the built-in way steps in. Revoking brings back the way before it.",
 }
 ACTIONS = {"proposed": ("approve", "reject"), "approved": ("revoke",)}
 VERBS = {
@@ -122,20 +124,25 @@ def effect(e: dict[str, Any]) -> str:
 def arm(label: str, a: dict[str, Any], kind: str) -> str:
     """One candidate of an experiment in one line."""
     result = a.get("result")
-    if kind == "configuration":
+    if kind == "method":
+        said = f"{a['useful']} of {many(a['notes'], 'pick')} then really happened again, out of {a['possible']} at best"
+    elif kind == "configuration":
         said = f"{a['useful']} of {many(a['notes'], 'note')} named a failure that then happened, out of {a['possible']} that could be foreseen"
     else:
         said = f"passed {a['passed']} of {many(a['runs'], 'run')}" + (f", {a['not_counted']} not counted" if a["not_counted"] else "")
         if a["runs"]:
             said += f", usually {a['seconds']:g} s, {a['tokens']:g} tokens, ${a['cost']:.3f}"
     sure = "" if a.get("clear", True) else ", but it could be luck"
-    return f"{label}: {said}." + (f" {_capital(result)}{' than today' if result in ('better', 'worse') else ''}{sure}." if result else "")
+    more = {"mixed": "Mixed, so it does not win", "unfinished": "It did not finish"}.get(result or "", _capital(result or "")) + (" than today" if result in ("better", "worse") else "")
+    return f"{label}: {said}." + (f" {more}{sure}." if result else "") + (f" {a['note']}" if a.get("note") else "")
 
 
 def trial(x: dict[str, Any]) -> str:
     if not x["intact"]:
         return "The stored result was altered. Do not rely on it."
     how = f"Model: {x['model']}. Benchmark version {x['benchmark']['version']}." if x["kind"] == "skill" else f"{many(x['summary']['arms']['today']['sessions'], 'past session')} replayed, without a model."
+    if x["kind"] == "method":
+        how = f"{many(x['summary']['arms']['today']['sessions'], 'past session')} from history version {x['history']['version']}, without a model. To win, a method must do better in the newer half and no worse in the older half."
     return "\n".join([how, *(arm(label, a, x["kind"]) for label, a in sorted(x["summary"]["arms"].items(), key=lambda item: (item[0] != "today", item[0])))])
 
 
@@ -152,14 +159,18 @@ def results(report: dict[str, Any] | None) -> list[dict[str, Any]]:
         months.append([f"{m['month']}, {({'pi': 'Pi', 'claude-code': 'Claude Code'}).get(m['host'], m['host'])}, {many(m['sessions'], 'session')}", "; ".join(said) + "."])
     experiments = []
     for x in report["experiments"]:
-        about = f"the skill {x['subject']}" if x["kind"] == "skill" else "the settings"
+        about = {"skill": f"the skill {x['subject']}", "method": f"the method {x['subject']}"}.get(x["kind"], "the settings")
         winner = x["summary"]["winner"]
         experiments.append([f"{x['id']}: {about}, {f'{winner} won' if winner else 'nothing beat today'}", trial(x)])
+    ways = [[m["about"], (f"Method version {m['version']}, approved by you." + (f" It did not work last time, so the built-in way stepped in: {m['problem']}" if m["problem"] else "")) if m["version"] else "The built-in way."] for m in report["methods"]]
+    h = report["history"]
+    ways.append([f"Methods are judged on {many(h['sessions'], 'past session')}", f"History version {h['version']}, {day(h['first'])} to {day(h['last'])}."] if h else ["No history signed yet", "Methods are only judged on past sessions you signed."])
     return [
         {"head": "Sessions by month", "items": months or [["Nothing measured yet. Run: aef ingest", ""]]},
         {"head": "Did approved changes help?", "items": [[e["title"], effect(e)] for e in report["effects"]] or [["No approved change is in use yet.", ""]]},
         {"head": "Latest experiments", "items": experiments or [["None yet. An experiment compares new versions with what you use today.", ""]]},
         {"head": "Benchmarks you signed", "items": [[f"{b['skill']}, version {b['version']}", many(len(b["tests"]), "test")] for b in report["benchmarks"]] or [["None yet. Skill versions are only compared on tests you signed.", ""]]},
+        {"head": "How this framework makes its own choices", "items": ways},
     ]
 
 
@@ -258,6 +269,10 @@ def _about(p: dict[str, Any]) -> list[tuple[str, str | None]]:
             ]
         case "benchmark":
             return [("Why", p["reason"]), ("For the skill", p["skill"]), ("Version", str(p["benchmark_version"]))]
+        case "history":
+            return [("Why", p["reason"]), ("Sessions", f"{len(p['sessions'])}, from {day(p['first'])} to {day(p['last'])}"), ("Version", str(p["history_version"]))]
+        case "method":
+            return [("Why", p["reason"]), ("What it chooses", p["title"].partition(": ")[2].capitalize()), ("What it may use", "Nothing but the question it is given: no network, no files, no secrets"), ("How many were tried", f"{many(p['tries'], 'candidate')} on the same past sessions. The more are tried, the likelier one wins by luck." if p["tries"] > 1 else None), ("Version", str(p["method_version"]))]
         case "mcp-install":
             e, s = p["evaluation"], p["source"]
             advice = {"avoid": "Avoid it", "look closely": "Look closely", "no concerns found": "No concerns found. That is not proof that it is safe."}[e["advice"]]
@@ -314,6 +329,15 @@ def _proof(p: dict[str, Any]) -> list[dict[str, Any]]:
     if p.get("tried"):
         head("The experiment behind it")
         box(trial(p["tried"]))
+    if p["kind"] == "history":
+        head("The sessions you sign")
+        box("\n".join(p["sessions"]), "whole")
+    if p["kind"] == "method":
+        if p["difference"]:
+            head("What changes")
+            box(p["difference"], "whole")
+        head("The exact code you sign")
+        box(p["code"], "whole")
     if p["kind"] == "benchmark":
         for name, tests in (("The tests you sign", p["tests"]), ("The tests in use today", p["in_use"] if p["status"] == "proposed" else [])):
             if tests:

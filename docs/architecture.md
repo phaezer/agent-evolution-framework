@@ -27,6 +27,7 @@ flowchart LR
 | Governance | `aef/core/governance` | Owner key, signed decisions, allowed moves |
 | Service | `aef/service.py` | The only part that touches the database and git |
 | MCP servers | `aef/acquire.py`, `aef/workshop.py`, `aef/servers.py`, `aef/relay.py` | Find, build and test, sign, and stand guard while one runs |
+| Methods | `aef/core/meta`, `aef/methods.py`, `aef/runner.py` | Questions from past sessions, judging, and running replaceable choices in containers |
 | Experiments | `aef/experiments.py` | Run, archive and promote candidates |
 | Git record | `aef/repository.py` | A branch per proposal and per experiment, signed decisions on `main` |
 | Surfaces | `aef/mcp`, `aef/api`, `aef/cli.py` | Agent, page, terminal |

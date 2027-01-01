@@ -19,6 +19,7 @@ from aef import container, page, telemetry, view
 from aef.adapters.registry import ADAPTERS
 from aef.core.governance.decisions import IntegrityError
 from aef.core.governance.keys import WrongPassphrase
+from aef.core.meta.rules import SLOTS
 from aef.service import Service
 
 
@@ -146,6 +147,10 @@ def parser() -> argparse.ArgumentParser:
     new.add_argument("skill")
     new.add_argument("tests", type=Path, help="JSON list of {name, prompt, files, check}")
     new.add_argument("--reason", required=True)
+    past = sub.add_parser("history", help="the signed past sessions that methods are judged on").add_subparsers(dest="action", required=True)
+    past.add_parser("show", help="the history in use")
+    past.add_parser("propose", help="propose every session older than a day").add_argument("--reason", required=True)
+    sub.add_parser("methods", help="how AEF itself makes its choices now")
     lab = sub.add_parser("experiment", help="compare candidates with what is in use today").add_subparsers(dest="action", required=True)
     lab.add_parser("list", help="finished experiments, newest first")
     seen = lab.add_parser("show", help="one experiment with every run")
@@ -157,6 +162,9 @@ def parser() -> argparse.ArgumentParser:
     texts.add_argument("--repeats", type=int, default=3)
     settings = lab.add_parser("settings", help="replay past sessions under other settings (free)")
     settings.add_argument("candidates", nargs="+", metavar="label:name=value,name=value")
+    method = lab.add_parser("method", help="try new ways for AEF itself to choose, on the signed history (free)")
+    method.add_argument("slot", choices=list(SLOTS), help="; ".join(f"{slot}: {about.lower()}" for slot, about in SLOTS.items()))
+    method.add_argument("files", type=Path, nargs="+", help="one Python file per candidate with choose(case). The file name becomes its label")
     between = lab.add_parser("compare", help="the changed lines between two candidates")
     between.add_argument("id")
     between.add_argument("first")
@@ -225,6 +233,13 @@ def _settings(words: list[str]) -> dict[str, dict[str, Any]]:
     return found
 
 
+def _files(files: list[Path]) -> dict[str, str]:
+    found = {file.stem: file.read_text() for file in files}
+    if len(found) != len(files):
+        raise ValueError("Two files have the same name.")
+    return found
+
+
 def _finished(x: dict[str, Any]) -> None:
     print(view.trial(x | {"intact": True}))
     winner = x["summary"]["winner"]
@@ -243,15 +258,16 @@ def _experiment(args: argparse.Namespace, service: Service) -> None:
             if not args.model:
                 raise ValueError("Name the model with --model provider/model.")
             signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # So that the container is removed then too.
-            candidates = {file.stem: file.read_text() for file in args.files}
-            if len(candidates) != len(args.files):
-                raise ValueError("Two files have the same name.")
+            candidates = _files(args.files)
             folder = Path(os.environ.get("AEF_CANDIDATES") or "/")
             if folder.parent == service.home and folder.name.startswith("candidates-"):
                 shutil.rmtree(folder)  # The copies start_skill made.
             _finished(lab.run_skill(args.skill, candidates, args.model, args.repeats, say=lambda text: print(text, flush=True)))
         case "settings":
             _finished(lab.run_settings(_settings(args.candidates)))
+        case "method":
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+            _finished(service.methods.run(args.slot, _files(args.files)))
         case "compare":
             print(lab.compare(args.id, args.first, args.second))
         case "promote":
@@ -395,6 +411,13 @@ def run(args: argparse.Namespace, service: Service) -> int:
                 _show(service.experiments.benchmarks())
             else:
                 print(f"{service.experiments.propose_benchmark(args.skill, json.loads(args.tests.read_text()), args.reason, 'cli')} is waiting for the owner.")
+        case "history":
+            if args.action == "show":
+                _show(service.methods.history() or "No history is signed yet.")
+            else:
+                print(f"{service.methods.propose_history(args.reason, 'cli')} is waiting for the owner.")
+        case "methods":
+            _show(service.methods.active())
         case "experiment":
             _experiment(args, service)
         case "verify":

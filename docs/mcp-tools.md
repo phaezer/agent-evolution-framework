@@ -40,6 +40,8 @@ Start with `aef mcp` (stdio). Thirty-two tools, all working. None can approve, r
 | `propose_benchmark` | `skill`, `tests`, `reason` | Files a proposal |
 | `compare_skill_candidates` | `skill`, `candidates`, `model`, `repeats?` | Runs containers, costs model usage |
 | `compare_settings` | `candidates` | Replays past sessions, free |
+| `propose_history` | `reason` | Files a proposal |
+| `compare_methods` | `slot`, `candidates` | Runs containers, free |
 | `list_experiments` | `experiment?` | Reads |
 | `promote_candidate` | `experiment`, `candidate`, `reason`, `evidence?` | Files a proposal |
 

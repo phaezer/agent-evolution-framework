@@ -99,8 +99,8 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
     @server.tool()
     @_explained
     def identify_capability_gap() -> list[dict[str, Any]]:
-        """List failures that recur across separate sessions. One-off failures are left out."""
-        return service.problems(recurring_only=True)
+        """List failures that recur across separate sessions, the ones to look at first on top. One-off failures are left out."""
+        return service.methods.gaps()
 
     @server.tool()
     @_explained
@@ -141,8 +141,11 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
     @server.tool()
     @_explained
     def prioritize_improvements() -> list[dict[str, Any]]:
-        """Rank waiting improvements: frequency x reusability x confidence / (complexity + risk)."""
-        return [{"id": p["id"], "title": p["title"], "priority": priority(p)} for p in service.proposals("proposed") if p["kind"] == "improvement"]
+        """Rank waiting improvements: frequency x reusability x confidence / (complexity + risk). Problems the approved method puts first come before that."""
+        first = service.methods.first()
+        found = [p for p in service.proposals("proposed") if p["kind"] == "improvement"]
+        found.sort(key=lambda p: first.index(p["signature"]) if p["signature"] in first else len(first))
+        return [{"id": p["id"], "title": p["title"], "priority": priority(p)} for p in found]
 
     @server.tool()
     @_explained
@@ -320,6 +323,22 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
     def compare_settings(candidates: Annotated[dict[str, Settings], Field(description="1 to 4 sets of changes, each under a short label")]) -> dict[str, Any]:
         """Replay past sessions under other settings for memory and reflection. Free, and changes nothing. Useful means a note named a failure that then really happened."""
         done = service.experiments.run_settings({label: s.model_dump(exclude_none=True) for label, s in candidates.items()})
+        return {"id": done["id"], "summary": done["summary"]}
+
+    @server.tool()
+    @_explained
+    def propose_history(reason: Reason) -> dict[str, Any]:
+        """Propose the past sessions that all methods are judged on: every session older than a day. The owner signs them before any method is tried."""
+        return waiting(service.methods.propose_history(reason), ". After approval: compare_methods")
+
+    @server.tool()
+    @_explained
+    def compare_methods(
+        slot: Annotated[Literal["recall", "gaps"], Field(description="recall: which known failures to warn about at the start of a task. gaps: which recurring problems to put first")],
+        candidates: Annotated[dict[str, str], Field(description="1 to 4 Python sources, each under a short label. Each defines choose(case) and returns a list of signatures, best first. Standard library only. Example for recall:\ndef choose(case):\n    near = [p for p in case[\"problems\"] if p[\"similarity\"] > 0.4]\n    return [p[\"signature\"] for p in sorted(near, key=lambda p: -p[\"similarity\"])]")],
+    ) -> dict[str, Any]:
+        """Try new ways for the framework itself to choose, on the signed past sessions, against the way in use. Free, in a container without network. case has: now, host, prompt, limit, min_score, problems (signature, title, lesson, sessions, times, recovered, last_seen as an ISO date, commands, and for recall similarity) and, for recall, past (started_at, host, similarity, failures). Only signatures from case["problems"] count, up to limit."""
+        done = service.methods.run(slot, candidates)
         return {"id": done["id"], "summary": done["summary"]}
 
     @server.tool()

@@ -13,6 +13,7 @@ mise run check   # lint and types
 | `tests/test_security.py` | Attempts to approve, forge, edit and hide |
 | `tests/test_service.py` | Memory, git, versions, undo, ten writers at once |
 | `tests/test_reflection.py` | Signatures, classes, adapters, redaction |
+| `tests/test_methods.py` | Signed history, judging, hostile methods in real containers, fallback |
 | `tests/test_experiments.py` | Benchmarks, judging, replay, the archive, promotion |
 | `tests/test_mcp.py` | Every tool, through a real stdio client |
 

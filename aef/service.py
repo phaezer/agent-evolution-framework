@@ -25,11 +25,13 @@ from aef.core.governance.keys import OwnerKey, Passkey, Unlock, sign
 from aef.core.mcp.rules import active_servers, check_install, check_registration, server_text
 from aef.core.memory.embed import embedder
 from aef.core.memory.hygiene import compare
+from aef.core.meta.rules import active_methods, check_method
 from aef.core.redact import redact
 from aef.core.reflection import engine
 from aef.core.skills.rules import active_versions, difference
 from aef.database import Database
 from aef.experiments import Experiments
+from aef.methods import Methods
 from aef.repository import Repository, pretty
 from aef.schemas import Evidence, Session, digest
 from aef.servers import Servers, forbidden
@@ -73,6 +75,7 @@ class Service:
         self.skills = Skills(self)
         self.servers = Servers(self)
         self.experiments = Experiments(self)
+        self.methods = Methods(self)
 
     # Setup
 
@@ -372,13 +375,15 @@ class Service:
             config = self._config_from(trust)
             found = self._search(conn, trust, prompt, None, host, None, 25, config["recall_min_score"], ("rules",))
             recurring = {p["signature"] for p in engine.find_problems(self._evidence(conn), config["min_tasks"]) if p["recurring"]}
+            chosen = self.methods.recall(conn, trust, config, prompt, host)  # None: no method is in use, or it did not work.
             notes: list[str] = []
             # Failures of the model itself are for the owner. An agent that can read a note has a working model.
             for item in found:
                 if item["trusted"]:
                     notes.append(f"Approved by the owner: {item['body']}")
-                else:
+                elif chosen is None:
                     notes += [f"Seen in several earlier sessions, not reviewed: {engine.advice(s)['lesson']}" for s in item["signatures"] if s in recurring and not s.startswith(("model:", "network:model"))]
+            notes += [f"Seen in several earlier sessions, not reviewed: {engine.advice(s)['lesson']}" for s in chosen or []]
             notes = list(dict.fromkeys(notes))[: config["recall_limit"]]
         if not notes:
             return ""
@@ -489,6 +494,10 @@ class Service:
             check_config(content["config"])
         elif content["kind"] == "benchmark":
             check_benchmark(content, self.trust(conn))
+        elif content["kind"] == "history":
+            self.methods.check_history(conn, content, self.trust(conn))
+        elif content["kind"] == "method":
+            check_method(content, self.trust(conn))
         elif content["kind"] == "skill":
             if content["evidence"]:
                 self._cited(conn, content["evidence"])
@@ -628,6 +637,10 @@ class Service:
             item["difference"] = difference(current["text"], item["text"]) if current and item["status"] == "proposed" else ""
         if item["kind"] == "benchmark":
             item["in_use"] = next((b["tests"] for b in self.experiments.benchmarks() if b["skill"] == item["skill"] and b["proposal"] != item["id"]), [])
+        if item["kind"] == "method":
+            item["tries"] = self.methods.tries(item)
+            current = active_methods(trust).get(item["slot"])
+            item["difference"] = difference(current["code"], item["code"]) if current and item["status"] == "proposed" else ""
         if "experiment" in item:
             item["tried"] = self.experiments.read(item["experiment"])
         if item["kind"] == "mcp" and item["action"] != "remove":

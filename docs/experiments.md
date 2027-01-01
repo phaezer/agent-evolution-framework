@@ -23,6 +23,10 @@ aef experiment promote X-... marker --reason "It won on the benchmark"
 aef experiment settings strict:recall_min_score=0.5 more:recall_limit=5
 ```
 
+## Methods
+
+Your agent can also try new ways for the framework itself to choose. See [methods](methods.md).
+
 ## How results are judged
 
 - **Better** for a skill means it passed more runs than today. **Better** for settings means more useful notes without more wasted ones, or fewer wasted ones without losing a useful one.
