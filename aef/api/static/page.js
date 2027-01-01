@@ -342,4 +342,17 @@ async function load() {
   showKeys(data);
   $("main").removeAttribute("aria-busy");
 }
-load().catch((error) => { $("headline").textContent = "The record could not be read."; $("subline").textContent = error.message; });
+// The agent's side opens the page at one proposal, as /#P-1234.
+function jump() {
+  const node = $(location.hash.slice(1));
+  if (!node?.matches("details.card")) return;
+  node.open = true;
+  node.scrollIntoView({ block: "start" });
+  node.querySelector("summary").focus({ preventScroll: true });
+}
+addEventListener("hashchange", jump);
+// A tab left open shows what is new when you come back, unless you are in the middle of reading or signing.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !document.querySelector("details.card[open], dialog[open]") && !$("main").hasAttribute("aria-busy") && $("setup").hidden) load().catch(() => {});
+});
+load().then(jump).catch((error) => { $("headline").textContent = "The record could not be read."; $("subline").textContent = error.message; });

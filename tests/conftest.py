@@ -8,6 +8,8 @@ import pytest
 
 os.environ.setdefault("AEF_EMBEDDER", "lexical")  # Fast and offline. The recall test asks for the real model itself.
 
+os.environ["AEF_BROWSER"] = ""  # Tests never open a browser.
+
 from aef.demo import prepare, sample
 from aef.service import Service
 

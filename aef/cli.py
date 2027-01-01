@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from aef import container, telemetry
+from aef import container, page, telemetry
 from aef.adapters.registry import ADAPTERS
 from aef.core.governance.decisions import IntegrityError
 from aef.core.governance.keys import WrongPassphrase
@@ -138,7 +138,8 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("extension", help="print where the Pi extension is")
     ui = sub.add_parser("ui", help="open the review page")
-    ui.add_argument("--port", type=int, default=8377)
+    ui.add_argument("--port", type=int, default=page.PORT)
+    ui.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
     demo = sub.add_parser("demo", help="try it on made-up sessions, apart from your own data")
     demo.add_argument("--port", type=int, default=8378)
     return main
@@ -167,6 +168,8 @@ def _skill(args: argparse.Namespace, service: Service) -> None:
             signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # So that the container is removed then too.
             summary = run_trial(service, args.id, args.model, args.repeats, say=lambda text: print(text, flush=True))["summary"]
             print(f"Result: {summary['result']}. Passed {summary['after']['passed']} of {summary['after']['runs']} with the proposed text, {summary['before']['passed']} of {summary['before']['runs']} as it is today.")
+            if os.environ.get("AEF_TRIAL_FOR_AGENT"):
+                print(page.show(service.home, args.id))
         case "compare":
             _show(skills.compare(args.name, args.first, args.second))
         case "rollback":
@@ -217,6 +220,7 @@ def _server(args: argparse.Namespace, service: Service) -> int:
 def run(args: argparse.Namespace, service: Service) -> int:
     match args.command:
         case "down":
+            page.stop(service.home)
             container.down(service.home)
         case "up" | "init":
             if args.command == "up":
@@ -279,10 +283,12 @@ def run(args: argparse.Namespace, service: Service) -> int:
         case "mcp":
             from aef.mcp.self_evolution.server import build
 
-            build(service).run("stdio")
+            build(service, lambda proposal: page.show(service.home, proposal)).run("stdio")
         case "extension":
             print(Path(__file__).parent / "extensions" / "pi")
         case "ui":
+            if not args.background and page.stop(service.home, args.port):
+                print("Replaced the review page that was already running.")
             _serve(service, args.port)
         case "demo":
             from aef.demo import PASSPHRASE, prepare

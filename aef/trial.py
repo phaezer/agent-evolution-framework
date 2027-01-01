@@ -120,5 +120,5 @@ def start_trial(service: Service, proposal_id: str, model: str, repeats: int) ->
     with open(service.home / "trial.log", "w") as log:
         # The model goes in the environment: cleanup tools such as claude-mem kill background processes with a Claude model in their arguments.
         command = [sys.executable, "-m", "aef", "skill", "test", proposal_id, "--repeats", str(repeats)]
-        subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env={**os.environ, "AEF_HOME": str(service.home), "AEF_TRIAL_MODEL": model})
+        subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env={**os.environ, "AEF_HOME": str(service.home), "AEF_TRIAL_MODEL": model, "AEF_TRIAL_FOR_AGENT": "1"})
     return {"status": "started", "runs": 2 * repeats * len(item["tests"]), "read": f"read_skill {item['skill']} version {item['skill_version']}"}

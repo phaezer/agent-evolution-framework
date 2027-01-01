@@ -63,4 +63,5 @@ A passkey is Touch ID, a security key, or another authenticator your browser sup
 What it does not protect against:
 
 - A program running as you can show a fake page on `localhost` and ask for your fingerprint. Use the sensor only right after you clicked a button on the review page yourself. To make this harder, `aef ui` holds both local addresses and does not start when one is taken.
+- The page also opens by itself when the agent files a proposal. Opening it decides nothing: you still click and sign. A fingerprint prompt that appears before you clicked is not from this page, so cancel it.
 - Removing a passkey or changing the passphrase does not change the signing key. An old copy of `owner.key.json` still opens with what opened it then.

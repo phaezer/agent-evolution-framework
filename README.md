@@ -20,6 +20,8 @@ The database is in the Docker volume `aef_data`. Your key, the passwords and the
 
 On the review page you can add Touch ID (Mac) or a security key (Mac and Linux), so you do not type the passphrase each time. Keep the passphrase: the terminal commands need it, and it is your backup.
 
+When your agent files a proposal, the review page starts if needed and opens in your browser at that proposal. Turn this off with `AEF_BROWSER=` (empty), or name another program there. Over SSH nothing opens and the agent gives you the address instead. `aef down` stops the page.
+
 After the install this folder is no longer needed. AEF is not on PyPI, and the package named `aef` there is a different project.
 
 The first `ingest` downloads a small embedding model (about 90 MB) to `~/.cache/aef-models`. Set `AEF_EMBEDDER=lexical` to stay offline. Search then matches shared words, not meaning.

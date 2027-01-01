@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from aef.core.governance.decisions import LEVELS, IntegrityError
 from aef.core.governance.keys import Passkey, Unlock, WrongPassphrase
+from aef.page import identity
 from aef.service import Service
 
 STATIC = Path(__file__).parent / "static"
@@ -94,6 +95,10 @@ def build(service: Service, port: int) -> FastAPI:
     @app.exception_handler(IntegrityError)
     async def refused(_: Request, error: Exception) -> JSONResponse:
         return JSONResponse({"error": str(error)}, 409)
+
+    @app.get("/api/page")
+    def which() -> dict[str, Any]:
+        return identity(service.home)
 
     @app.get("/api/overview")
     def overview() -> dict[str, Any]:
