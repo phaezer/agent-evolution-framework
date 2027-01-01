@@ -10,11 +10,13 @@ You need Python 3.12 or newer, Docker and git, on macOS or Linux. In this folder
 
 ```bash
 pipx install .       # or `pip install .` inside a virtual environment
-aef up               # database on 127.0.0.1:5439, data in ~/.aef
+aef up               # database on 127.0.0.1:5439
 aef key              # choose your passphrase, do this before anything else
 aef ingest           # read your sessions, the files are never changed
 aef ui               # http://127.0.0.1:8377
 ```
+
+The database is in the Docker volume `aef_data`. Your key, the passwords and the history of decisions are in `~/.aef`. Back up both: one is no use without the other.
 
 After the install this folder is no longer needed. AEF is not on PyPI, and the package named `aef` there is a different project.
 
