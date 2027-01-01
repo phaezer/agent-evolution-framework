@@ -47,7 +47,7 @@ function facts(p) {
     add("New settings", p.config && Object.entries(p.config).map(([k, v]) => `${k} = ${v}`).join(", "));
   }
   add("Written by", { agent: "The agent, in its own words", rules: "Fixed rules, no model", owner: "You" }[p.author]);
-  add("Your decision", p.decided && `${p.status} on ${day(p.decided.at)}${p.decided.reason ? `. ${p.decided.reason}` : ""}`);
+  add("Your decision", p.decided && `${p.status[0].toUpperCase() + p.status.slice(1)} on ${day(p.decided.at)}${p.decided.reason ? `. ${p.decided.reason}` : ""}`);
   return list;
 }
 
@@ -152,7 +152,10 @@ async function load() {
   $("knowledge").replaceChildren(...(data.knowledge.length ? data.knowledge.map((k) => el("li", { textContent: k.statement })) : [el("li", { textContent: "None yet. Only facts you approve appear here." })]));
   const names = { experience: "Experiences", capability: "Recurring problems", skill: "Skills found", knowledge: "Approved knowledge" };
   $("memory").replaceChildren(...Object.entries(names).flatMap(([key, name]) => [el("dt", { textContent: name }), el("dd", { textContent: data.memory[key] ?? 0 })]));
-  $("audit").replaceChildren(...data.audit.slice(0, 6).map((a) => el("li", {}, `${{ owner: "You", rules: "Rules", agent: "Agent" }[a.actor]}: ${a.action}${a.detail.proposal ? ` ${a.detail.proposal}` : ""}`, el("time", { dateTime: a.at, textContent: new Date(a.at).toLocaleString() }))));
+  const titles = Object.fromEntries(data.proposals.map((p) => [p.id, p.title]));
+  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note" };
+  const activity = (a) => `${verbs[a.action] ?? a.action}${a.detail.proposal ? `: ${titles[a.detail.proposal] ?? a.detail.proposal}` : ""}`;
+  $("audit").replaceChildren(...data.audit.slice(0, 6).map((a) => el("li", {}, activity(a), el("time", { dateTime: a.at, textContent: new Date(a.at).toLocaleString() }))));
   $("integrity").textContent = data.integrity.length ? "The record was altered" : data.key ? `Record intact. Key ${data.key.fingerprint}` : "Record intact. No owner key yet";
   $("integrity").className = `integrity${data.integrity.length ? " bad" : ""}`;
   $("alarm").hidden = !data.integrity.length;
