@@ -20,6 +20,7 @@ from aef.adapters.registry import ADAPTERS, adapter
 from aef.core.evaluation.approaches import compare_approaches
 from aef.core.governance.decisions import GENESIS, IntegrityError, make_record, next_status, reconcile, replay
 from aef.core.governance.keys import OwnerKey, Passkey, Unlock, sign
+from aef.core.mcp.rules import active_servers, check_install, check_registration, server_text
 from aef.core.memory.embed import embedder
 from aef.core.memory.hygiene import compare
 from aef.core.redact import redact
@@ -28,6 +29,7 @@ from aef.core.skills.rules import active_versions, difference
 from aef.database import Database
 from aef.repository import Repository, pretty
 from aef.schemas import Evidence, Session, digest
+from aef.servers import Servers, forbidden
 from aef.skills import Skills, check_skill, skill_files
 from aef.telemetry import traced
 
@@ -66,6 +68,7 @@ class Service:
         self.key = OwnerKey(self.home / "owner.key.json")
         self.repository = Repository(self.home / "repository")
         self.skills = Skills(self)
+        self.servers = Servers(self)
 
     # Setup
 
@@ -481,6 +484,13 @@ class Service:
             if content["evidence"]:
                 self._cited(conn, content["evidence"])
             check_skill(content, self.trust(conn))
+        elif content["kind"] in ("mcp-install", "mcp"):
+            if content["evidence"]:
+                self._cited(conn, content["evidence"])
+            if content["kind"] == "mcp":
+                check_registration(content, self.trust(conn), forbidden(self.home))
+            else:
+                check_install(content, forbidden(self.home))
         else:
             raise ValueError(f"Unknown kind of proposal: {content['kind']}")
 
@@ -607,6 +617,9 @@ class Service:
             current = active_versions(trust).get(item["skill"])
             item["trials"] = self.skills.trials(item["content_hash"])
             item["difference"] = difference(current["text"], item["text"]) if current and item["status"] == "proposed" else ""
+        if item["kind"] == "mcp" and item["action"] != "remove":
+            running = active_servers(trust).get(item["server"])
+            item["difference"] = difference(server_text(running), server_text(item)) if running and item["status"] == "proposed" else ""
         return item
 
     def _source_check(self, item: Evidence) -> str:
@@ -668,7 +681,9 @@ class Service:
                 (self.repository.root / "decisions" / f"{old['record']['seq']:05d}.json").write_text(pretty(old))
             after = self.trust_after(trust, item, content, row["version"])
             self.repository.decide(item, content, self._config_from(after), skill_files(after))
-        return {"id": proposal_id, "status": after[proposal_id]["status"], "decision": item["hash"]}
+        done = {"id": proposal_id, "status": after[proposal_id]["status"], "decision": item["hash"]}
+        # The decision stands even when a host cannot be told. A server that is no longer approved does not start, whatever a host lists.
+        return done | ({"hosts": self.servers.sync()} if content["kind"] in ("mcp", "mcp-install") else {})
 
     @staticmethod
     def trust_after(trust: dict[str, dict[str, Any]], item: dict[str, Any], content: dict[str, Any], version: int) -> dict[str, dict[str, Any]]:
@@ -724,10 +739,11 @@ class Service:
             counts = {r["category"]: r["n"] for r in conn.execute("SELECT category, count(DISTINCT key) AS n FROM memories GROUP BY category")}
         try:
             proposals, knowledge, config, problems = self.proposals(), self.knowledge(), self.config(), self.problems()
+            servers = self.servers.list()
             skills = [s | {"performance": self.skills.performance(s["name"])} for s in self.skills.list() if s["status"] == "approved"]
         except IntegrityError:
             proposals, knowledge, config, problems = [], [], DEFAULT_CONFIG, engine.find_problems(evidence)
-            skills = []
+            skills, servers = [], []
         counts["knowledge"] = len(knowledge)
         return {
             "sessions": sessions,
@@ -737,6 +753,7 @@ class Service:
             "proposals": proposals,
             "knowledge": knowledge,
             "skills": skills,
+            "servers": servers,
             "memory": counts,
             "config": config,
             "integrity": broken,

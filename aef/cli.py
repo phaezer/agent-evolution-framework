@@ -110,6 +110,30 @@ def parser() -> argparse.ArgumentParser:
     stop = skill.add_parser("deprecate", help="propose to stop using a skill")
     stop.add_argument("name")
     stop.add_argument("--reason", required=True)
+    outside = sub.add_parser("server", help="find, test, run and remove MCP servers").add_subparsers(dest="action", required=True)
+    outside.add_parser("list", help="servers in use, and how their calls went")
+    names = outside.add_parser("names", help="print the servers a host may start")
+    names.add_argument("--host", choices=list(ADAPTERS), required=True)
+    find = outside.add_parser("find", help="search the public registry")
+    find.add_argument("query")
+    judge = outside.add_parser("check", help="upkeep, license and known holes of a package")
+    judge.add_argument("registry", choices=["pypi", "npm"])
+    judge.add_argument("package")
+    judge.add_argument("--version")
+    attempt = outside.add_parser("test", help="build and try a draft or an allowed package in a container")
+    attempt.add_argument("name")
+    start = outside.add_parser("run", help="start an approved server on stdio (hosts use this)")
+    start.add_argument("name")
+    hidden = outside.add_parser("secret", help="store a secret that an approved server may get")
+    hidden.add_argument("name")
+    earlier = outside.add_parser("rollback", help="propose going back to an earlier version")
+    earlier.add_argument("name")
+    earlier.add_argument("version", type=int)
+    earlier.add_argument("--reason", required=True)
+    gone = outside.add_parser("remove", help="propose to stop using a server")
+    gone.add_argument("name")
+    gone.add_argument("--reason", required=True)
+    outside.add_parser("sync", help="make the hosts list exactly the approved servers")
     sub.add_parser("verify", help="check that nothing was altered")
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("extension", help="print where the Pi extension is")
@@ -149,6 +173,45 @@ def _skill(args: argparse.Namespace, service: Service) -> None:
             print(f"{skills.rollback(args.name, args.version, args.reason, 'cli')} is waiting for the owner.")
         case "deprecate":
             print(f"{skills.deprecate(args.name, args.reason, 'cli')} is waiting for the owner.")
+
+
+def _told(problems: list[str]) -> None:
+    for problem in problems:
+        print(f"Not done in {problem}. Try again with: aef server sync", file=sys.stderr)
+
+
+def _server(args: argparse.Namespace, service: Service) -> int:
+    servers = service.servers
+    match args.action:
+        case "list":
+            _show(servers.list())
+        case "names":
+            print("\n".join(servers.names(args.host)))
+        case "find":
+            _show(servers.discover(args.query))
+        case "check":
+            _show(servers.evaluate(args.registry, args.package, args.version))
+        case "test":
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # So that the container is removed then too.
+            try:
+                done = servers.test(args.name, say=lambda text: print(text, flush=True))
+            except (ValueError, RuntimeError) as error:
+                servers.note_failure(args.name, str(error))
+                raise
+            print(f"{'Passed' if done['passed'] else 'Failed'}. {len(done['tools'])} tools, {len(done['packages'])} packages, {len(done['vulnerabilities'])} known security holes.")
+        case "run":
+            return servers.run(args.name)
+        case "secret":
+            servers.set_secret(args.name, _passphrase(f"Value of {args.name}: "))
+            print(f"Stored. Only approved servers that ask for {args.name} get it.")
+        case "rollback":
+            print(f"{servers.rollback(args.name, args.version, args.reason, 'cli')} is waiting for the owner.")
+        case "remove":
+            print(f"{servers.remove(args.name, args.reason, 'cli')} is waiting for the owner.")
+        case "sync":
+            _told(problems := servers.sync())
+            return 1 if problems else 0
+    return 0
 
 
 def run(args: argparse.Namespace, service: Service) -> int:
@@ -193,6 +256,7 @@ def run(args: argparse.Namespace, service: Service) -> int:
             print(json.dumps({k: v for k, v in item.items() if k not in ("proof", "remembered")}, indent=2, ensure_ascii=False))
             done = service.decide(args.id, args.command, _passphrase(f"Passphrase to {args.command} {args.id}: "), item["content_hash"], args.reason)
             print(f"{args.id} is now {done['status']}.")
+            _told(done.get("hosts", []))
         case "config":
             if args.change:
                 name, _, value = args.change.partition("=")
@@ -205,6 +269,8 @@ def run(args: argparse.Namespace, service: Service) -> int:
                 _show(service.config())
         case "skill":
             _skill(args, service)
+        case "server":
+            return _server(args, service)
         case "verify":
             if broken := service.verify():
                 print("\n".join(broken))

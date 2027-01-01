@@ -51,6 +51,15 @@ class PiAdapter:
         finished = done.returncode == 0 and last.get("stopReason") == "stop"
         return {"finished": finished, "skill_read": read, "cost": round(cost, 6), "note": "" if finished else str(last.get("errorMessage") or done.stderr.strip()[-300:] or "The agent stopped early.")}
 
+    def registered_servers(self, home: Path) -> set[str]:
+        return set()  # The Pi extension asks `aef server names` at every start, so nothing is stored in Pi.
+
+    def add_server(self, name: str, command: list[str], env: dict[str, str]) -> None:
+        pass
+
+    def remove_server(self, name: str) -> None:
+        pass
+
     def parse(self, path: Path) -> Session | None:
         header: dict[str, Any] = {}
         events: list[Event] = []

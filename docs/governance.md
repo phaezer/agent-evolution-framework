@@ -7,7 +7,7 @@
 | 0 | Reflect, analyse, search, propose, store unreviewed notes | Automatic |
 | 1 | Sandboxed experiments | Automatic, in containers without network. See [skills](skills.md) |
 | 2 | Knowledge, merging and pruning memories, skills | Your passphrase or passkey |
-| 3 | Settings, tools, permissions, network | Your passphrase or passkey |
+| 3 | Settings, MCP servers, permissions, network | Your passphrase or passkey |
 
 A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve. Approving an improvement allows work on it and installs nothing.
 
@@ -33,6 +33,9 @@ A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves ar
 | A page in your browser posts a decision | Refused: other origin, and no passphrase or passkey |
 | Log text holds instructions | It never enters a prompt by itself. Search results call it untrusted |
 | A skill file is changed after approval | It is not loaded, and `aef verify` names it |
+| A server changes its tools after approval | The changed tools are held back. See [MCP servers](mcp-servers.md) |
+| A package is swapped after approval | Its checksum differs, so the build stops. In use, only the signed image starts |
+| A host still lists a revoked server | It does not start, and a running one refuses the next call |
 | Secrets in logs | Removed by pattern before storage |
 
 ## Limits
@@ -41,7 +44,7 @@ A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves ar
 - Changing both copies of the chain together, by cutting decisions off the end, is not detected by the chain. The audit log shows a gap unless it is rebuilt too.
 - Until you make your key, another program could make one first. Do it right after `aef up`. The page shows the key's fingerprint.
 - A program that changes AEF's own code, or records your typing, can learn the passphrase. Full protection needs a separate user account.
-- An agent with a shell can store a false skill test result. It still cannot approve the skill.
+- An agent with a shell can store a false test result for a skill or a server. It still cannot approve either. Images can be tested again with `aef server test`.
 - An agent can write a false session file and read it in. The page compares proof with the session file, which shows that the file says so, not that it is true.
 
 ## Undo

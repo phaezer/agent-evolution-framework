@@ -55,6 +55,30 @@ function facts(p) {
     add("Needs", p.dependencies.join(", "));
     add("Version", `${p.skill_version}`);
     add("Test result", p.action === "deprecate" ? "" : trialText(p.trials));
+  } else if (p.kind === "mcp-install") {
+    const { evaluation: e, source: s } = p;
+    add("Why", p.reason);
+    add("What it is", `${s.identifier} ${s.version}, from ${{ pypi: "PyPI", npm: "npm" }[s.registry]}`);
+    add("Fixed checks say", { avoid: "Avoid it", "look closely": "Look closely", "no concerns found": "No concerns found. That is not proof that it is safe." }[e.advice] + (e.concerns.length ? `: ${e.concerns.join(", ")}.` : ""));
+    add("Released", e.released);
+    add("License", e.license);
+    add("Source", e.repository.url && `${e.repository.url}${e.repository.stars === undefined ? "" : `, ${many(e.repository.stars, "star")}, last change ${day(e.repository.last_change)}`}`);
+    add("In the test it may use", rights(p));
+    add("What else was considered", p.alternatives);
+    add("Recorded need", p.evidence.length ? "" : "No recorded failure shows a need for it");
+  } else if (p.kind === "mcp") {
+    add("Why", p.reason);
+    if (p.action !== "remove") {
+      add("It may use", rights(p));
+      add("Where", p.hosts.map((h) => ({ pi: "Pi", "claude-code": "Claude Code" })[h]).join(", "));
+      add("Made by", p.source.type === "custom" ? "The agent. The code is on this page." : `${p.source.identifier} ${p.source.version}`);
+      add("Test result", `${p.runs.filter((r) => r.passed).length} of ${many(p.runs.length, "test call")} passed in a container${p.permissions.network && !p.tested_with_network ? ", without the network it asks for" : ""}.`);
+      add("Known security holes", p.vulnerabilities.length ? `${p.vulnerabilities.length} in its ${p.packages.length} packages: ${p.vulnerabilities.slice(0, 5).map((v) => `${v.package} ${v.version} (${v.id})`).join(", ")}` : `None known in its ${many(p.packages.length, "package")}`);
+      add("Warning", p.warnings.join(" "));
+      add("Its own code", p.inspection.map((i) => `${i.what} (${i.times}×, first in ${i.first})`).join(", "));
+      add("What else was considered", p.alternatives);
+    }
+    add("Version", `${p.server_version}`);
   } else {
     add("Statement", p.statement);
     add("Reason", p.reason);
@@ -66,12 +90,34 @@ function facts(p) {
   return list;
 }
 
+function rights({ permissions: { network, folders, secrets } }) {
+  return [network ? "The internet, and through it your local network and programs on this machine" : "No network",
+    ...folders.map((f) => `${f.write ? "Read and change" : "Read"} ${f.path}`), folders.length ? null : "no folders of yours",
+    secrets.length ? `the secrets ${secrets.join(", ")}` : "no secrets"].filter(Boolean).join("; ") + ".";
+}
+
 function proof(p) {
   const box = el("div", { className: "proof" });
   if (p.kind === "skill") {
     if (p.difference) box.append(el("h4", { textContent: "What changes" }), el("figure", {}, el("pre", { textContent: p.difference })));
     box.append(el("h4", { textContent: "The exact text you sign" }), el("figure", {}, el("pre", { className: "whole", textContent: p.text })));
     box.append(el("h4", { textContent: many(p.tests.length, "test") }), ...p.tests.map((t) => el("figure", {}, el("pre", { textContent: `${t.name}\n\n${t.prompt}` }), el("pre", { className: "cmd", textContent: t.check }))));
+  }
+  const pre = (textContent, className = "") => el("figure", {}, el("pre", { textContent, className }));
+  if (p.kind === "mcp" && p.action !== "remove") {
+    if (p.difference) box.append(el("h4", { textContent: "What changes" }), pre(p.difference, "whole"));
+    box.append(el("h4", { textContent: `${many(p.tools.length, "tool")} the agent gets` }), ...p.tools.map((t) => {
+      const { name, description, _meta, ...rest } = t;
+      return pre(`${name}\n\n${description ?? ""}\n\n${JSON.stringify(rest, null, 2)}`, "whole");
+    }));
+    box.append(el("h4", { textContent: "Test calls" }), ...p.runs.map((r) => el("figure", {}, el("pre", { className: "cmd", textContent: `${r.tool} ${JSON.stringify(r.arguments)}` }), el("pre", { textContent: r.answer }), el("figcaption", { textContent: `${r.passed ? "Passed" : "Failed"}: the answer must contain “${r.expect}”.` }))));
+    if (p.source.type === "custom") box.append(el("h4", { textContent: "The exact code you sign" }), pre(p.source.code, "whole"));
+    box.append(el("h4", { textContent: "How it starts" }), pre([...p.command, ...p.arguments].join(" "), "cmd"), pre(`Image ${p.image}`));
+  }
+  if (p.kind === "mcp-install") {
+    box.append(el("h4", { textContent: "What the test will call" }), ...p.calls.map((c) => pre(`${c.tool} ${JSON.stringify(c.arguments)}`, "cmd")));
+    if (p.arguments.length) box.append(el("h4", { textContent: "Start arguments" }), pre(p.arguments.join(" "), "cmd"));
+    if (p.evaluation.dependencies.length) box.append(el("h4", { textContent: "It brings along" }), pre(p.evaluation.dependencies.join(", ")));
   }
   if (p.proof.length) box.append(el("h4", { textContent: p.evidence.length > p.proof.length ? `Proof: the latest ${p.proof.length} of ${p.evidence.length}` : `Proof: ${many(p.proof.length, "recorded failure")}` }));
   for (const e of p.proof) {
@@ -109,6 +155,8 @@ function card(p, hasKey) {
 }
 
 const WORDS = {
+  "mcp-install": "This exact version may be downloaded, built and tried in a closed container. Your agent cannot use it until you approve a second time.",
+  mcp: "Your agent can use these tools from its next session, with exactly the permissions shown. Revoking stops them at the next call.",
   skill: "This exact text goes into use in your next session. Revoking brings back the version before it.",
   improvement: "This allows work on the idea. Nothing is installed or changed.",
   knowledge: "From now on the agent is told this as approved knowledge.",
@@ -202,10 +250,14 @@ function sign(proposal, action) {
   const label = action[0].toUpperCase() + action.slice(1);
   ask({
     head: `${label}: ${proposal.title}`, button: `${label} and sign`, fields: ["reason"],
-    text: action === "approve" ? (proposal.action === "deprecate" ? "The agent stops using this skill. Revoking brings it back." : WORDS[proposal.kind]) : action === "reject" ? "It is not proposed again. This cannot be undone." : "The approval ends and its effect is undone. This cannot be undone.",
+    text: action === "approve" ? (proposal.action === "remove" ? "The agent stops using this server at its next call. Revoking brings it back." : proposal.action === "deprecate" ? "The agent stops using this skill. Revoking brings it back." : WORDS[proposal.kind]) : action === "reject" ? "It is not proposed again. This cannot be undone." : "The approval ends and its effect is undone. This cannot be undone.",
     work: async (unlock, { reason }) => {
-      await call(`/api/proposals/${proposal.id}/decide`, { ...unlock, action, reason, content_hash: proposal.content_hash });
-      return () => { $(proposal.id).open = true; };
+      const done = await call(`/api/proposals/${proposal.id}/decide`, { ...unlock, action, reason, content_hash: proposal.content_hash });
+      return () => {
+        $(proposal.id).open = true;
+        $("told").hidden = !done.hosts?.length;
+        $("told").textContent = done.hosts?.length ? `Your decision is saved, but one host could not be told. ${done.hosts.join(" ")} Run: aef server sync` : "";
+      };
     },
   });
 }
@@ -271,12 +323,16 @@ async function load() {
     const { before, after, failure } = s.performance;
     return el("li", {}, `${s.name}, version ${s.version}`, failure.length ? el("small", { textContent: `The failure behind it: in ${before.with_the_failure} of ${many(before.sessions, "session")} before, ${after.sessions ? `${after.with_the_failure} of ${after.sessions} since` : "no sessions since"}.` }) : null);
   }) : [el("li", { textContent: "None yet. Only skills you approve appear here." })]));
+  $("servers").replaceChildren(...(data.servers.length ? data.servers.map((s) => {
+    const { calls, failed, median_ms: ms } = s.performance;
+    return el("li", {}, `${s.name}, version ${s.version}`, el("small", { textContent: s.missing_secrets.length ? `Needs a secret first. Run: aef server secret ${s.missing_secrets[0]}` : calls ? `${many(calls, "call")}, ${failed} failed, usually ${ms} ms.` : "Not used yet." }));
+  }) : [el("li", { textContent: "None yet. Only servers you approve appear here." })]));
   $("knowledge").replaceChildren(...(data.knowledge.length ? data.knowledge.map((k) => el("li", { textContent: k.statement })) : [el("li", { textContent: "None yet. Only facts you approve appear here." })]));
   const names = { experience: "Experiences", capability: "Recurring problems", skill: "Skills found", knowledge: "Approved knowledge" };
   $("memory").replaceChildren(...Object.entries(names).flatMap(([key, name]) => [el("dt", { textContent: name }), el("dd", { textContent: data.memory[key] ?? 0 })]));
   const titles = Object.fromEntries(data.proposals.map((p) => [p.id, p.title]));
-  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note", "skill tested": "Skill tested", "passkey added": "Passkey added", "passkey removed": "Passkey removed", "passphrase changed": "Passphrase changed" };
-  const activity = (a) => `${verbs[a.action] ?? a.action}${a.detail.proposal ? `: ${titles[a.detail.proposal] ?? a.detail.proposal}` : ""}`;
+  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note", "skill tested": "Skill tested", "servers searched": "Searched for a server", "server tested": "Server tested", "passkey added": "Passkey added", "passkey removed": "Passkey removed", "passphrase changed": "Passphrase changed" };
+  const activity = (a) => `${verbs[a.action] ?? a.action}${a.detail.proposal ? `: ${titles[a.detail.proposal] ?? a.detail.proposal}` : a.detail.server ? `: ${a.detail.server}` : a.detail.query ? `: ${a.detail.query}` : ""}`;
   $("audit").replaceChildren(...data.audit.slice(0, 6).map((a) => el("li", {}, activity(a), el("time", { dateTime: a.at, textContent: new Date(a.at).toLocaleString() }))));
   $("integrity").textContent = data.integrity.length ? "The record was altered" : data.key ? `Record intact. Key ${data.key.fingerprint}` : "Record intact. No owner key yet";
   $("integrity").className = `integrity${data.integrity.length ? " bad" : ""}`;

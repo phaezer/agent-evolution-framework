@@ -31,6 +31,18 @@ class RuntimeAdapter(Protocol):
         """Do one task with every tool call inside the container. Returns finished, skill_read, cost and note."""
         ...
 
+    def registered_servers(self, home: Path) -> set[str]:
+        """The aef-... servers in this host's own settings that belong to this data folder. Empty for a host that asks at every start."""
+        ...
+
+    def add_server(self, name: str, command: list[str], env: dict[str, str]) -> None:
+        """Put one approved server in the host's settings."""
+        ...
+
+    def remove_server(self, name: str) -> None:
+        """Take it out again."""
+        ...
+
 
 def read_jsonl(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
     """Yield (line number, entry). A half-written last line is skipped, not fatal."""

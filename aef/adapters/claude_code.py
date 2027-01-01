@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +28,29 @@ class ClaudeCodeAdapter:
 
     def run_task(self, container: str, prompt: str, skills: Path | None, model: str) -> dict[str, Any]:
         raise ValueError("Skills are tested with Pi. Claude Code has no way yet to run its tools in the test container.")
+
+    def registered_servers(self, home: Path) -> set[str]:
+        folder = os.environ.get("CLAUDE_CONFIG_DIR")
+        file = Path(folder) / ".claude.json" if folder else Path("~/.claude.json").expanduser()
+        if not file.exists():
+            return set()
+        servers = json.loads(file.read_text()).get("mcpServers") or {}
+        return {name for name, entry in servers.items() if name.startswith("aef-") and (entry.get("env") or {}).get("AEF_HOME") == str(home)}
+
+    def _claude(self, *args: str) -> None:
+        # Claude Code writes its own settings file, so that a running session and this do not overwrite each other.
+        try:
+            done = subprocess.run([os.environ.get("AEF_CLAUDE_BIN", "claude"), "mcp", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=60)
+        except FileNotFoundError:
+            raise RuntimeError("the claude command was not found") from None
+        if done.returncode:
+            raise RuntimeError((done.stderr or done.stdout).strip()[-300:])
+
+    def add_server(self, name: str, command: list[str], env: dict[str, str]) -> None:
+        self._claude("add", "--scope", "user", name, *(f"--env={key}={value}" for key, value in env.items()), "--", *command)
+
+    def remove_server(self, name: str) -> None:
+        self._claude("remove", "--scope", "user", name)
 
     def parse(self, path: Path) -> Session | None:
         session_id = started = cwd = ""

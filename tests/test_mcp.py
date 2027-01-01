@@ -7,6 +7,13 @@ import sys
 from mcp import Client, StdioServerParameters
 
 EXPECTED = {
+    "discover_mcp",
+    "evaluate_mcp",
+    "propose_mcp_installation",
+    "create_mcp_server",
+    "test_mcp_server",
+    "propose_mcp_registration",
+    "remove_mcp",
     "list_skills",
     "search_skills",
     "read_skill",
@@ -86,6 +93,19 @@ def test_every_tool_works_and_none_decides(service):
             }.items():
                 answer = await client.call_tool(name, arguments)
                 assert answer.is_error and ("No approved skill" in str(answer.content) or "not a skill draft" in str(answer.content))
+
+            calls = [{"tool": "count", "arguments": {}, "expect": "1"}]
+            for name, arguments, why in (
+                ("discover_mcp", {"query": "a"}, "3 or more letters"),
+                ("evaluate_mcp", {"registry": "pypi", "identifier": "--pre"}, "Name a registry"),
+                ("propose_mcp_installation", {"name": "aef", "registry": "pypi", "identifier": "x", "calls": calls, "reason": "It would help", "alternatives": "None was found"}, "server name"),
+                ("create_mcp_server", {"name": "count", "code": "x", "calls": calls, "why_not_existing": "None was found"}, "discover_mcp first"),
+                ("test_mcp_server", {"name": "count"}, "nothing to test"),
+                ("propose_mcp_registration", {"name": "count", "reason": "It would help", "hosts": ["pi"]}, "nothing to test"),
+                ("remove_mcp", {"name": "count", "reason": "Not needed any more"}, "No approved server"),
+            ):
+                answer = await client.call_tool(name, arguments)
+                assert answer.is_error and why in str(answer.content), name
 
             refused = await client.call_tool("propose_improvement", {"signature": "access:gh"})
             assert refused.is_error and "two distinct tasks" in str(refused.content)

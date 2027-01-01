@@ -23,6 +23,9 @@ def admin() -> str:
 def make(tmp_path: Path, admin: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Make]:
     for name in ("AEF_PI_SESSIONS", "AEF_CLAUDE_SESSIONS", "AEF_ADMIN_DSN"):
         monkeypatch.setenv(name, "")
+    # Approving a server tells Claude Code. Tests must never touch the real settings.
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    monkeypatch.setenv("AEF_CLAUDE_BIN", "false")
     cleaners = []
 
     def build(sessions: Callable[[Path], None] = sample, key: bool = True) -> Service:

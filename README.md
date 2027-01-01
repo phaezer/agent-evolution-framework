@@ -34,7 +34,7 @@ For one run:
 pi -e "$(aef extension)"
 ```
 
-For every run, and only if you decide to: `pi install "$(aef extension)"`. The extension loads the skills you approved, adds fitting notes before a task, reads the session after it, and connects the MCP server.
+For every run, and only if you decide to: `pi install "$(aef extension)"`. The extension loads the skills and servers you approved, adds fitting notes before a task, reads the session after it, and connects the MCP server.
 
 Any other MCP client can start the server with `aef mcp`.
 
@@ -53,16 +53,20 @@ Any other MCP client can start the server with `aef mcp`.
 | `aef skill list`, `show`, `compare` | Skills, their versions and test results |
 | `aef skill create`, `modify`, `rollback`, `deprecate` | Draft a change to a skill. You still approve it |
 | `aef skill test <id> --model M` | Try a draft with and without it, in containers. Costs model usage |
+| `aef server find`, `check`, `list` | Look for MCP servers, judge a package, see those in use |
+| `aef server test`, `rollback`, `remove <name>` | Try a server in a container, or propose a change |
+| `aef server secret NAME` | Store a secret that an approved server may get |
 | `aef config [name=value]` | Show or change settings. A change asks for your passphrase |
 | `aef verify` | Check that nothing was altered |
 
 ## Good to know
 
 - Approving an idea allows work on it and installs nothing. Approving a skill puts its text to use in Pi sessions that have the extension.
+- An MCP server from outside needs your approval twice: to be downloaded and tried, and to be used. It runs in a container with only the permissions you signed. [docs/mcp-servers.md](docs/mcp-servers.md) has the limits.
 - AEF sees failures the host recorded. A failed command hidden by `; true` or `|| echo` counts as a success.
 - Secrets are removed before anything is stored, by pattern. An unusual secret format can slip through, so treat `~/.aef` as private.
 - An agent running as your own user can delete or break this data. It cannot forge your approval, and `aef verify` shows changes. [docs/governance.md](docs/governance.md) lists the limits.
 
 ## More
 
-[Skills](docs/skills.md) · [Phase 1 results](docs/phase-1.md) · [Phase 2 results](docs/phase-2.md) · [Architecture](docs/architecture.md) · [Reflection](docs/reflection.md) · [Memory and schema](docs/memory.md) · [Governance and security](docs/governance.md) · [MCP tools](docs/mcp-tools.md) · [Adapters](docs/adapters.md) · [Developing](docs/developing.md)
+[Skills](docs/skills.md) · [MCP servers](docs/mcp-servers.md) · [Phase 1 results](docs/phase-1.md) · [Phase 2 results](docs/phase-2.md) · [Phase 3 results](docs/phase-3.md) · [Architecture](docs/architecture.md) · [Reflection](docs/reflection.md) · [Memory and schema](docs/memory.md) · [Governance and security](docs/governance.md) · [MCP tools](docs/mcp-tools.md) · [Adapters](docs/adapters.md) · [Developing](docs/developing.md)

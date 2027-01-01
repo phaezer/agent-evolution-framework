@@ -13,6 +13,12 @@ const program = process.env.AEF_BIN ?? beside ?? "aef";
 export default function (pi: ExtensionAPI) {
   pi.registerMcpServer("aef", { command: program, args: ["mcp"], exposure: "direct" });
 
+  // Only servers the owner signed. `aef server run` checks the signature again when one starts and on every call.
+  pi.on("session_start", async () => {
+    const found = await pi.exec(program, ["server", "names", "--host", "pi"], { timeout: 5000 }).catch(() => undefined);
+    for (const name of found?.code === 0 ? found.stdout.split("\n").filter(Boolean) : []) pi.registerMcpServer(`aef-${name}`, { command: program, args: ["server", "run", name], exposure: "direct" });
+  });
+
   // Only skills whose files are exactly what the owner signed. No answer means no skills.
   pi.on("resources_discover", async () => {
     const found = await pi.exec(program, ["skill", "paths"], { timeout: 5000 }).catch(() => undefined);

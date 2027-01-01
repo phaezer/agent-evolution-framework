@@ -26,6 +26,7 @@ flowchart LR
 | Evaluation | `aef/core/evaluation` | Compare programs by observed failures |
 | Governance | `aef/core/governance` | Owner key, signed decisions, allowed moves |
 | Service | `aef/service.py` | The only part that touches the database and git |
+| MCP servers | `aef/acquire.py`, `aef/workshop.py`, `aef/servers.py`, `aef/relay.py` | Find, build and test, sign, and stand guard while one runs |
 | Git record | `aef/repository.py` | A branch per proposal, signed decisions on `main` |
 | Surfaces | `aef/mcp`, `aef/api`, `aef/cli.py` | Agent, page, terminal |
 

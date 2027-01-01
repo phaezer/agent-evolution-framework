@@ -1,6 +1,6 @@
 # MCP tools
 
-Start with `aef mcp` (stdio). Twenty-five tools, all working. None can approve, reject, revoke, delete or change settings.
+Start with `aef mcp` (stdio). Thirty-two tools, all working. None can approve, reject, revoke, delete or change settings.
 
 | Tool | Input | Returns |
 |---|---|---|
@@ -29,5 +29,12 @@ Start with `aef mcp` (stdio). Twenty-five tools, all working. None can approve, 
 | `version_skill` | `name`, `first`, `second` | Changed lines and results |
 | `rollback_skill` | `name`, `version`, `reason` | Files a proposal |
 | `deprecate_skill` | `name`, `reason` | Files a proposal |
+| `discover_mcp` | `query` | Servers in the public registry |
+| `evaluate_mcp` | `registry`, `identifier`, `version?` | Facts, concerns and known holes |
+| `propose_mcp_installation` | `name`, `registry`, `identifier`, `calls`, `reason`, `alternatives`, `version?`, `permissions?`, `arguments?`, `evidence?` | Files a proposal |
+| `create_mcp_server` | `name`, `code`, `calls`, `why_not_existing`, `requirements?`, `permissions?`, `arguments?` | Keeps a draft |
+| `test_mcp_server` | `name` | Starts a test, or returns its result |
+| `propose_mcp_registration` | `name`, `reason`, `hosts`, `evidence?` | Files a proposal |
+| `remove_mcp` | `name`, `reason` | Files a proposal |
 
 Left out: `approve_improvement` and `reject_improvement` (see [governance](governance.md)), and `evaluate_improvement`. For skills, `test_skill` does that work.
