@@ -7,6 +7,7 @@ import errno
 import getpass
 import json
 import os
+import shutil
 import signal
 import socket
 import sys
@@ -14,7 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from aef import container, page, telemetry
+from aef import container, page, telemetry, view
 from aef.adapters.registry import ADAPTERS
 from aef.core.governance.decisions import IntegrityError
 from aef.core.governance.keys import WrongPassphrase
@@ -134,6 +135,37 @@ def parser() -> argparse.ArgumentParser:
     gone.add_argument("name")
     gone.add_argument("--reason", required=True)
     outside.add_parser("sync", help="make the hosts list exactly the approved servers")
+    report = sub.add_parser("report", help="how sessions went, whether approved changes helped, and experiments")
+    report.add_argument("--json", action="store_true")
+    effect = sub.add_parser("effect", help="sessions before and after one approved change")
+    effect.add_argument("id")
+    effect.add_argument("--json", action="store_true")
+    bench = sub.add_parser("benchmark", help="the signed tests that skill versions are compared on").add_subparsers(dest="action", required=True)
+    bench.add_parser("list", help="benchmarks in use")
+    new = bench.add_parser("propose", help="propose the tests for a skill")
+    new.add_argument("skill")
+    new.add_argument("tests", type=Path, help="JSON list of {name, prompt, files, check}")
+    new.add_argument("--reason", required=True)
+    lab = sub.add_parser("experiment", help="compare candidates with what is in use today").add_subparsers(dest="action", required=True)
+    lab.add_parser("list", help="finished experiments, newest first")
+    seen = lab.add_parser("show", help="one experiment with every run")
+    seen.add_argument("id")
+    texts = lab.add_parser("skill", help="run the signed benchmark with each candidate text (uses a paid model)")
+    texts.add_argument("skill")
+    texts.add_argument("files", type=Path, nargs="+", help="one SKILL.md text per candidate. The file name becomes its label")
+    texts.add_argument("--model", default=os.environ.get("AEF_TRIAL_MODEL"), help="provider/model")
+    texts.add_argument("--repeats", type=int, default=3)
+    settings = lab.add_parser("settings", help="replay past sessions under other settings (free)")
+    settings.add_argument("candidates", nargs="+", metavar="label:name=value,name=value")
+    between = lab.add_parser("compare", help="the changed lines between two candidates")
+    between.add_argument("id")
+    between.add_argument("first")
+    between.add_argument("second")
+    promote = lab.add_parser("promote", help="propose a candidate that did better than today")
+    promote.add_argument("id")
+    promote.add_argument("candidate")
+    promote.add_argument("--reason", required=True)
+    promote.add_argument("--evidence", nargs="*", default=[], help="failures it solves (E-...), needed for a new skill")
     sub.add_parser("verify", help="check that nothing was altered")
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("extension", help="print where the Pi extension is")
@@ -178,6 +210,52 @@ def _skill(args: argparse.Namespace, service: Service) -> None:
             print(f"{skills.rollback(args.name, args.version, args.reason, 'cli')} is waiting for the owner.")
         case "deprecate":
             print(f"{skills.deprecate(args.name, args.reason, 'cli')} is waiting for the owner.")
+
+
+def _settings(words: list[str]) -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = {}
+    for word in words:
+        label, _, changes = word.partition(":")
+        try:
+            found[label] = {name: json.loads(value) for name, _, value in (change.partition("=") for change in changes.split(","))}
+        except ValueError:
+            raise ValueError("Write each candidate as label:name=number, such as strict:recall_min_score=0.5,recall_limit=2.") from None
+    if len(found) != len(words):
+        raise ValueError("Two candidates have the same label.")
+    return found
+
+
+def _finished(x: dict[str, Any]) -> None:
+    print(view.trial(x | {"intact": True}))
+    winner = x["summary"]["winner"]
+    print(f"{x['id']} is kept. " + (f'To propose the winner: aef experiment promote {x["id"]} {winner} --reason "..."' if winner else "Nothing beat what you use today."))
+
+
+def _experiment(args: argparse.Namespace, service: Service) -> None:
+    lab = service.experiments
+    match args.action:
+        case "list":
+            for x in lab.list():
+                print(f"{x['id']}  {x['at'][:10]}  {x['subject']}  winner: {x['summary']['winner'] or 'none'}{'' if x['intact'] else '  ALTERED'}")
+        case "show":
+            _show(lab.read(args.id))
+        case "skill":
+            if not args.model:
+                raise ValueError("Name the model with --model provider/model.")
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # So that the container is removed then too.
+            candidates = {file.stem: file.read_text() for file in args.files}
+            if len(candidates) != len(args.files):
+                raise ValueError("Two files have the same name.")
+            folder = Path(os.environ.get("AEF_CANDIDATES") or "/")
+            if folder.parent == service.home and folder.name.startswith("candidates-"):
+                shutil.rmtree(folder)  # The copies start_skill made.
+            _finished(lab.run_skill(args.skill, candidates, args.model, args.repeats, say=lambda text: print(text, flush=True)))
+        case "settings":
+            _finished(lab.run_settings(_settings(args.candidates)))
+        case "compare":
+            print(lab.compare(args.id, args.first, args.second))
+        case "promote":
+            print(f"{lab.promote(args.id, args.candidate, args.reason, args.evidence, 'cli')} is waiting for the owner.")
 
 
 def _told(problems: list[str]) -> None:
@@ -297,6 +375,28 @@ def run(args: argparse.Namespace, service: Service) -> int:
             _skill(args, service)
         case "server":
             return _server(args, service)
+        case "report":
+            data = service.experiments.report()
+            if args.json:
+                _show(data)
+            for part in [] if args.json else view.results(data):
+                print(part["head"])
+                for text, more in part["items"]:
+                    print("\n".join([f"  {text}", *(f"    {row}" for row in more.split("\n") if row)]))
+                print()
+        case "effect":
+            found = service.experiments.effects(args.id)[0]
+            if args.json:
+                _show(found)
+            else:
+                print(f"{found['title']}\n{view.effect(found)}")
+        case "benchmark":
+            if args.action == "list":
+                _show(service.experiments.benchmarks())
+            else:
+                print(f"{service.experiments.propose_benchmark(args.skill, json.loads(args.tests.read_text()), args.reason, 'cli')} is waiting for the owner.")
+        case "experiment":
+            _experiment(args, service)
         case "verify":
             if broken := service.verify():
                 print("\n".join(broken))

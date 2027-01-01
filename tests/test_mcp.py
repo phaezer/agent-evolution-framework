@@ -39,6 +39,12 @@ EXPECTED = {
     "identify_contradictions",
     "consolidate_memories",
     "prune_memory",
+    "evaluate_improvement",
+    "propose_benchmark",
+    "compare_skill_candidates",
+    "compare_settings",
+    "list_experiments",
+    "promote_candidate",
 }
 
 
@@ -106,6 +112,18 @@ def test_every_tool_works_and_none_decides(service):
             ):
                 answer = await client.call_tool(name, arguments)
                 assert answer.is_error and why in str(answer.content), name
+
+            assert (await call("evaluate_improvement"))["experiments"] == []
+            assert (await call("propose_benchmark", skill="word-files", tests=tests, reason="Judge every version alike"))["id"]
+            tried = await call("compare_settings", candidates={"strict": {"recall_min_score": 1.0}})
+            assert (await call("list_experiments"))["experiments"][0]["id"] == tried["id"]
+            assert (await call("list_experiments", experiment=tried["id"]))["intact"]
+            for name, arguments in {
+                "compare_skill_candidates": {"skill": "word-files", "candidates": {"a": skill}, "model": "x/y"},
+                "promote_candidate": {"experiment": tried["id"], "candidate": "strict", "reason": "I prefer silence"},
+            }.items():
+                answer = await client.call_tool(name, arguments)
+                assert answer.is_error and ("no approved benchmark" in str(answer.content) or "not better" in str(answer.content))
 
             refused = await client.call_tool("propose_improvement", {"signature": "access:gh"})
             assert refused.is_error and "two distinct tasks" in str(refused.content)

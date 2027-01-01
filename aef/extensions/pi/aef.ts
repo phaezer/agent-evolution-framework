@@ -26,6 +26,8 @@ To write one yourself: create_mcp_server({ name, code, calls, why_not_existing, 
 - reason, alternatives and why_not_existing take 10 to 1000 characters each.
 - evidence takes only ids of recorded failures (E-...) from review_past_failures. For servers, leave it out when there is none. Your own notes go in reason.
 - Skills: search_skills, create_skill, test_skill, modify_skill. Repeated failures: review_past_failures, identify_capability_gap.
+- Better versions: never claim one is better without a comparison. For a skill: propose_benchmark({ skill, tests, reason }), and after approval compare_skill_candidates({ skill, candidates: { LABEL: TEXT }, model, repeats? }), then list_experiments({}) for the result. For the memory settings min_tasks, recall_min_score and recall_limit: compare_settings({ candidates: { LABEL: { NAME: NUMBER } } }), which is free. Then promote_candidate({ experiment, candidate, reason, evidence? }) for a winner.
+- Did an approved change help: evaluate_improvement({ proposal? }).
 - If these tools are not in your tool list, reach them through the \`mcp\` tool: mcp({ server: "aef" }) lists them, mcp({ describe: TOOL, server: "aef" }) shows what one takes.`;
 
 // pi-mcp-adapter takes the place of Pi's own MCP support. It ignores `exposure` and warns about it at every start.

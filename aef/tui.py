@@ -24,7 +24,7 @@ from aef.core.governance.keys import WrongPassphrase
 from aef.service import Service
 
 ERRORS = (WrongPassphrase, IntegrityError, ValueError, RuntimeError, OSError, psycopg.Error)
-TABS = {"waiting": "Waiting", "decided": "Decided", "problems": "Problems", "use": "In use", "activity": "Activity", "key": "Your key"}
+TABS = {"waiting": "Waiting", "decided": "Decided", "problems": "Problems", "use": "In use", "results": "Results", "activity": "Activity", "key": "Your key"}
 THEME = Theme(name="aef", primary="#3fa37c", accent="#e0694e", error="#f0624a", warning="#d9a441", background="#121614", surface="#1a201d", panel="#232b27", foreground="#e4e9e6", dark=True)
 
 
@@ -198,7 +198,7 @@ class Review(App[None]):
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar = [
         *(Binding(str(n), f"tab('{name}')", show=False) for n, name in enumerate(TABS, 1)),
-        Binding("1-6", "none", "Sections", key_display="1-6"),
+        Binding("1-7", "none", "Sections", key_display="1-7"),
         Binding("ctrl+r", "load", "Refresh"),
         Binding("q", "quit", "Quit"),
     ]
@@ -257,7 +257,7 @@ class Review(App[None]):
                                 yield Button("Make your owner key", id="make", variant="primary")
                                 yield Button("Change passphrase", id="change")
                             yield OptionList(id="passkeys", markup=False)
-                    elif name in ("use", "activity"):
+                    elif name in ("use", "results", "activity"):
                         with VerticalScroll():
                             yield Static(id=f"{name}-text", classes="list")
                     else:
@@ -355,6 +355,13 @@ class Review(App[None]):
         for name, title in (("skills", "Skills in use"), ("servers", "Servers in use"), ("knowledge", "Approved knowledge")):
             use += [(f"{title}\n", "bold"), *(part for text, more in seen[name] for part in (f"  {text}\n", (f"  {more}\n" if more else "", "dim"))), "\n"]
         put("use-text", *use, ("In memory\n", "bold"), *(f"  {count:>5}  {name}\n" for name, count in seen["memory"]))
+        lines: list[str | tuple[str, str]] = []
+        for part in seen["results"]:
+            lines.append((f"{part['head']}\n", "bold"))
+            for text, more in part["items"]:
+                lines += [f"  {text}\n", *((f"    {row}\n", "dim") for row in more.split("\n") if row)]
+            lines.append("\n")
+        put("results-text", *lines)
         put("activity-text", *(part for text, at in seen["activity"] for part in (f"{text}\n", (f"{datetime.fromisoformat(at).astimezone():%Y-%m-%d %H:%M:%S}\n\n", "dim"))))
 
         passkeys = data["passkeys"]

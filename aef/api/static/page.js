@@ -206,7 +206,9 @@ async function load() {
   $("waiting").replaceChildren(...(waiting.length ? waiting.map((p) => card(p, data.key)) : [el("p", { className: "nothing", textContent: "Nothing is waiting. A proposal appears when the same failure shows up in two separate sessions." })]));
   $("decidedwrap").hidden = !decided.length;
   $("decided").replaceChildren(...decided.map((p) => card(p, data.key)));
-  for (const name of ["skills", "servers", "knowledge"]) $(name).replaceChildren(...view[name].map(([text, more]) => el("li", {}, text, more ? el("small", { textContent: more }) : null)));
+  const items = (list) => list.map(([text, more]) => el("li", {}, text, more ? el("small", { textContent: more }) : null));
+  for (const name of ["skills", "servers", "knowledge"]) $(name).replaceChildren(...items(view[name]));
+  $("results").replaceChildren(...view.results.map((part) => el("div", {}, el("h3", { textContent: part.head }), el("ul", {}, ...items(part.items)))));
   $("memory").replaceChildren(...view.memory.flatMap(([name, count]) => [el("dt", { textContent: name }), el("dd", { textContent: count })]));
   $("audit").replaceChildren(...view.activity.slice(0, 6).map(([text, at]) => el("li", {}, text, el("time", { dateTime: at, textContent: new Date(at).toLocaleString() }))));
   $("integrity").textContent = view.integrity;

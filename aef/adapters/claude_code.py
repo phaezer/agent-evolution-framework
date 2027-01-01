@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from aef.adapters.base import read_jsonl, read_skills, text_of
+from aef.core.evaluation.metrics import active_seconds
 from aef.schemas import Event, Session
 
 _DENIED = ("The user doesn't want to proceed", "Request interrupted by user", "The user doesn't want to take this action")
@@ -56,13 +57,19 @@ class ClaudeCodeAdapter:
         session_id = started = cwd = ""
         events: list[Event] = []
         calls: dict[str, dict[str, Any]] = {}
+        usages: dict[str, dict[str, Any]] = {}  # One message spans several lines, each with the usage so far. The last one counts.
+        stamps: list[str] = []
         for line, entry in read_jsonl(path):
             if entry.get("type") not in ("user", "assistant"):
                 continue
             session_id = session_id or str(entry.get("sessionId") or "")
             started = started or str(entry.get("timestamp") or "")
             cwd = cwd or str(entry.get("cwd") or "")
-            content = (entry.get("message") or {}).get("content")
+            stamps.append(str(entry.get("timestamp") or ""))
+            message = entry.get("message") or {}
+            content = message.get("content")
+            if entry["type"] == "assistant" and isinstance(message.get("usage"), dict):
+                usages[str(message.get("id") or line)] = message["usage"]
             if entry.get("isApiErrorMessage"):
                 events.append(Event("model_error", line, text_of(content), str(entry.get("uuid") or line), "model", is_error=True))
                 continue
@@ -86,4 +93,9 @@ class ClaudeCodeAdapter:
                     events.append(Event("tool", line, text, call_id, str(call.get("name") or "unknown"), args if isinstance(args, dict) else {}, bool(block.get("is_error"))))
         if not session_id:
             return None
-        return Session("claude-code", session_id, started, cwd, str(path), tuple(events))
+        tokens = {
+            name: sum(int(usage.get(key) or 0) for usage in usages.values() for key in keys)
+            for name, keys in (("input", ("input_tokens", "cache_creation_input_tokens")), ("output", ("output_tokens",)), ("cached", ("cache_read_input_tokens",)))
+        }
+        # Claude Code records no cost, so none is given.
+        return Session("claude-code", session_id, started, cwd, str(path), tuple(events), 0.0, tokens, active_seconds(stamps))

@@ -160,7 +160,7 @@ def test_the_key_is_made_and_changed_here(make: Any) -> None:
     service = make(key=False)
 
     async def steps(app: Review, pilot: Pilot[None]) -> None:
-        await pilot.press("6")
+        await pilot.press("7")
         await pilot.click("#make")
         await settle(app, pilot)
         for fresh, again, problem in (("short", "short", "10 characters"), ("long enough 1", "long enough 2", "do not match")):
@@ -189,7 +189,7 @@ def test_a_passkey_can_be_removed_here(service: Service) -> None:
     service.add_passkey(PASSPHRASE, Passkey("touch-id", "ab" * 32), "cd" * 32)
 
     async def steps(app: Review, pilot: Pilot[None]) -> None:
-        await pilot.press("6")
+        await pilot.press("7")
         app.screen.query_one("#passkeys").focus()
         await pilot.press("enter")
         await settle(app, pilot)

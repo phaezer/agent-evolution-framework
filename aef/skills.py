@@ -148,7 +148,7 @@ class Skills:
 
     # Proposing. Nothing here changes what is loaded.
 
-    def _propose(self, action: str, text: str, tests: list[dict[str, Any]], reason: str, evidence: list[str], dependencies: list[str], author: str) -> str:
+    def _propose(self, action: str, text: str, tests: list[dict[str, Any]], reason: str, evidence: list[str], dependencies: list[str], author: str, link: dict[str, str] | None = None) -> str:
         fields = parse_skill(text)
         reason = redact(" ".join(reason.split()))
         if not 10 <= len(reason) <= MAX_REASON:
@@ -184,20 +184,21 @@ class Skills:
                     "dependencies": sorted(set(dependencies)),
                     "approval_level": 2,
                     "author": author,
+                    **(link or {}),
                 },
                 author,
             )[0]
 
     @traced
-    def create(self, text: str, tests: list[dict[str, Any]], reason: str, evidence: list[str], dependencies: list[str] | None = None, author: str = "agent") -> str:
-        return self._propose("create", text, tests, reason, evidence, dependencies or [], author)
+    def create(self, text: str, tests: list[dict[str, Any]], reason: str, evidence: list[str], dependencies: list[str] | None = None, author: str = "agent", link: dict[str, str] | None = None) -> str:
+        return self._propose("create", text, tests, reason, evidence, dependencies or [], author, link)
 
     @traced
-    def modify(self, text: str, reason: str, tests: list[dict[str, Any]] | None = None, evidence: list[str] | None = None, dependencies: list[str] | None = None, author: str = "agent") -> str:
+    def modify(self, text: str, reason: str, tests: list[dict[str, Any]] | None = None, evidence: list[str] | None = None, dependencies: list[str] | None = None, author: str = "agent", link: dict[str, str] | None = None) -> str:
         current = self._active(parse_skill(text)["name"])
         if current["text"] == text and tests in (None, current["tests"]):
             raise ValueError("This is the same as the version in use.")
-        return self._propose("modify", text, tests or current["tests"], reason, evidence or [], current["dependencies"] if dependencies is None else dependencies, author)
+        return self._propose("modify", text, tests or current["tests"], reason, evidence or [], current["dependencies"] if dependencies is None else dependencies, author, link)
 
     @traced
     def rollback(self, name: str, version: int, reason: str, author: str = "agent") -> str:

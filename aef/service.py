@@ -18,6 +18,8 @@ from psycopg.types.json import Jsonb
 from aef import container
 from aef.adapters.registry import ADAPTERS, adapter
 from aef.core.evaluation.approaches import compare_approaches
+from aef.core.evaluation.metrics import TOKENS, measure
+from aef.core.evaluation.rules import check_benchmark
 from aef.core.governance.decisions import GENESIS, IntegrityError, make_record, next_status, reconcile, replay
 from aef.core.governance.keys import OwnerKey, Passkey, Unlock, sign
 from aef.core.mcp.rules import active_servers, check_install, check_registration, server_text
@@ -27,6 +29,7 @@ from aef.core.redact import redact
 from aef.core.reflection import engine
 from aef.core.skills.rules import active_versions, difference
 from aef.database import Database
+from aef.experiments import Experiments
 from aef.repository import Repository, pretty
 from aef.schemas import Evidence, Session, digest
 from aef.servers import Servers, forbidden
@@ -69,6 +72,7 @@ class Service:
         self.repository = Repository(self.home / "repository")
         self.skills = Skills(self)
         self.servers = Servers(self)
+        self.experiments = Experiments(self)
 
     # Setup
 
@@ -212,12 +216,13 @@ class Service:
 
     @staticmethod
     def _join(a: Session, b: Session) -> Session:
-        return Session(a.host, a.session_id, a.started_at, a.cwd, a.path, a.events + b.events, a.cost + b.cost)
+        return Session(a.host, a.session_id, a.started_at, a.cwd, a.path, a.events + b.events, a.cost + b.cost, {k: a.tokens.get(k, 0) + b.tokens.get(k, 0) for k in TOKENS}, a.seconds + b.seconds)
 
     def _store(self, conn: psycopg.Connection[dict[str, Any]], session: Session) -> int:
         conn.execute(
-            "INSERT INTO sessions VALUES (%s, %s, %s, %s, %s, %s, %s, '{}') ON CONFLICT (task_id) DO UPDATE SET cost = excluded.cost, stats = excluded.stats",
-            [session.task_id, session.host, session.started_at, session.cwd, session.path, session.cost, Jsonb(engine.stats(session))],
+            "INSERT INTO sessions (task_id, host, started_at, cwd, path, cost, stats, reflection, metrics) VALUES (%s, %s, %s, %s, %s, %s, %s, '{}', %s) "
+            "ON CONFLICT (task_id) DO UPDATE SET cost = excluded.cost, stats = excluded.stats, metrics = excluded.metrics",
+            [session.task_id, session.host, session.started_at, session.cwd, session.path, session.cost, Jsonb(engine.stats(session)), Jsonb(measure(session))],
         )
         new = 0
         for item in engine.collect(session):
@@ -468,6 +473,8 @@ class Service:
 
     def _check_content(self, conn: psycopg.Connection[dict[str, Any]], content: dict[str, Any]) -> None:
         """The rules every proposal must meet, checked when it is filed and again when it is approved."""
+        if "experiment" in content:
+            self.experiments.check_link(content, self.trust(conn))
         if content["kind"] == "improvement":
             rows = self._cited(conn, content["evidence"])
             if len({e.task_id for e in rows}) < engine.MIN_TASKS or len({e.signature for e in rows}) != 1 or any(e.noise for e in rows):
@@ -480,6 +487,8 @@ class Service:
                 raise ValueError("Name memories that exist.")
         elif content["kind"] == "configuration":
             check_config(content["config"])
+        elif content["kind"] == "benchmark":
+            check_benchmark(content, self.trust(conn))
         elif content["kind"] == "skill":
             if content["evidence"]:
                 self._cited(conn, content["evidence"])
@@ -617,6 +626,10 @@ class Service:
             current = active_versions(trust).get(item["skill"])
             item["trials"] = self.skills.trials(item["content_hash"])
             item["difference"] = difference(current["text"], item["text"]) if current and item["status"] == "proposed" else ""
+        if item["kind"] == "benchmark":
+            item["in_use"] = next((b["tests"] for b in self.experiments.benchmarks() if b["skill"] == item["skill"] and b["proposal"] != item["id"]), [])
+        if "experiment" in item:
+            item["tried"] = self.experiments.read(item["experiment"])
         if item["kind"] == "mcp" and item["action"] != "remove":
             running = active_servers(trust).get(item["server"])
             item["difference"] = difference(server_text(running), server_text(item)) if running and item["status"] == "proposed" else ""
@@ -740,10 +753,11 @@ class Service:
         try:
             proposals, knowledge, config, problems = self.proposals(), self.knowledge(), self.config(), self.problems()
             servers = self.servers.list()
+            report = self.experiments.report(limit=8)
             skills = [s | {"performance": self.skills.performance(s["name"])} for s in self.skills.list() if s["status"] == "approved"]
         except IntegrityError:
             proposals, knowledge, config, problems = [], [], DEFAULT_CONFIG, engine.find_problems(evidence)
-            skills, servers = [], []
+            skills, servers, report = [], [], None
         counts["knowledge"] = len(knowledge)
         return {
             "sessions": sessions,
@@ -754,6 +768,7 @@ class Service:
             "knowledge": knowledge,
             "skills": skills,
             "servers": servers,
+            "report": report,
             "memory": counts,
             "config": config,
             "integrity": broken,

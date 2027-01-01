@@ -6,10 +6,12 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
 from aef.adapters.base import read_jsonl, read_skills, text_of
+from aef.core.evaluation.metrics import active_seconds
 from aef.schemas import Event, Session
 
 
@@ -31,12 +33,15 @@ class PiAdapter:
         if skills:
             args += ["--skill", str(skills)]
         env = {**os.environ, "AEF_TRIAL_CONTAINER": container, "AEF_TRIAL_SKILLS": str(skills or "")}
+        began = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="aef-task-") as empty:
             try:
                 done = subprocess.run([*args, "-p", prompt], cwd=empty, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=600)
             except subprocess.TimeoutExpired:
                 return {"finished": False, "skill_read": False, "cost": 0.0, "note": "The agent did not finish in 10 minutes."}
+        seconds = round(time.monotonic() - began, 1)
         cost, read, last = 0.0, False, {}
+        tokens = tools = 0
         for line in done.stdout.splitlines():
             try:
                 entry = json.loads(line)
@@ -45,11 +50,14 @@ class PiAdapter:
             if entry.get("type") != "message_end" or (entry.get("message") or {}).get("role") != "assistant":
                 continue
             last = entry["message"]
-            cost += float(((last.get("usage") or {}).get("cost") or {}).get("total") or 0)
+            usage = last.get("usage") or {}
+            cost += float((usage.get("cost") or {}).get("total") or 0)
+            tokens += sum(int(usage.get(key) or 0) for key in ("input", "cacheWrite", "output"))
             calls = [b for b in last.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+            tools += len(calls)
             read = read or any("SKILL.md" in json.dumps(b.get("arguments")) for b in calls)
         finished = done.returncode == 0 and last.get("stopReason") == "stop"
-        return {"finished": finished, "skill_read": read, "cost": round(cost, 6), "note": "" if finished else str(last.get("errorMessage") or done.stderr.strip()[-300:] or "The agent stopped early.")}
+        return {"finished": finished, "skill_read": read, "cost": round(cost, 6), "seconds": seconds, "tokens": tokens, "calls": tools, "note": "" if finished else str(last.get("errorMessage") or done.stderr.strip()[-300:] or "The agent stopped early.")}
 
     def registered_servers(self, home: Path) -> set[str]:
         return set()  # The Pi extension asks `aef server names` at every start, so nothing is stored in Pi.
@@ -65,6 +73,8 @@ class PiAdapter:
         events: list[Event] = []
         calls: dict[str, dict[str, Any]] = {}
         cost = 0.0
+        tokens = {"input": 0, "output": 0, "cached": 0}
+        stamps: list[str] = []
         for line, entry in read_jsonl(path):
             if entry.get("type") == "session":
                 header = header or entry
@@ -72,6 +82,7 @@ class PiAdapter:
             message = entry.get("message")
             if entry.get("type") != "message" or not isinstance(message, dict):
                 continue
+            stamps.append(str(entry.get("timestamp") or ""))
             role, content = message.get("role"), message.get("content")
             if role == "user":
                 events.append(Event("user", line, text_of(content)))
@@ -79,7 +90,10 @@ class PiAdapter:
                 for block in content if isinstance(content, list) else []:
                     if isinstance(block, dict) and block.get("type") == "toolCall":
                         calls[str(block.get("id"))] = block.get("arguments") or {}
-                cost += float(((message.get("usage") or {}).get("cost") or {}).get("total") or 0)
+                usage = message.get("usage") or {}
+                cost += float((usage.get("cost") or {}).get("total") or 0)
+                for name, keys in (("input", ("input", "cacheWrite")), ("output", ("output",)), ("cached", ("cacheRead",))):
+                    tokens[name] += sum(int(usage.get(key) or 0) for key in keys)
                 if message.get("stopReason") == "error":
                     ident = str(entry.get("id") or line)
                     events.append(Event("model_error", line, str(message.get("errorMessage") or ""), ident, "model", is_error=True))
@@ -102,4 +116,4 @@ class PiAdapter:
                 )
         if not header.get("id"):
             return None
-        return Session("pi", str(header["id"]), str(header.get("timestamp", "")), str(header.get("cwd", "")), str(path), tuple(events), round(cost, 6))
+        return Session("pi", str(header["id"]), str(header.get("timestamp", "")), str(header.get("cwd", "")), str(path), tuple(events), round(cost, 6), tokens, active_seconds(stamps))

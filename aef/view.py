@@ -10,6 +10,7 @@ WORDS = {
     "mcp-install": "This exact version may be downloaded, built and tried in a closed container. Your agent may correct the test calls if the server has no network, folders or secrets. It cannot use the server until you approve a second time.",
     "mcp": "Your agent can use these tools, in Pi from your next message and in Claude Code from its next session, with exactly the permissions shown. Revoking stops them at the next call.",
     "skill": "This exact text goes into use in your next session. Revoking brings back the version before it.",
+    "benchmark": "New texts for this skill are judged by these tests from now on. Nothing your agent uses changes.",
     "improvement": "This allows work on the idea. Nothing is installed or changed.",
     "knowledge": "From now on the agent is told this as approved knowledge.",
     "consolidation": "This statement stands in for the memories listed. Revoking brings them back.",
@@ -29,6 +30,7 @@ VERBS = {
     "servers searched": "Searched for a server",
     "server tested": "Server tested",
     "test calls corrected": "The agent corrected test calls",
+    "experiment finished": "Experiment finished",
     "passkey added": "Passkey added",
     "passkey removed": "Passkey removed",
     "passphrase changed": "Passphrase changed",
@@ -88,10 +90,77 @@ def overview(data: dict[str, Any], drawn: int = 60) -> dict[str, Any]:
         "skills": [[f"{s['name']}, version {s['version']}", _skill_use(s["performance"])] for s in data["skills"]] or [["None yet. Only skills you approve appear here.", ""]],
         "servers": [[f"{s['name']}, version {s['version']}", _server_use(s)] for s in data["servers"]] or [["None yet. Only servers you approve appear here.", ""]],
         "knowledge": [[k["statement"], ""] for k in data["knowledge"]] or [["None yet. Only facts you approve appear here.", ""]],
+        "results": results(data.get("report")),
         "memory": [[name, data["memory"].get(kind, 0)] for kind, name in MEMORY.items()],
         "activity": [[_activity(a, titles), a["at"]] for a in data["audit"]],
         "integrity": "The record was altered" if data["integrity"] else f"Record intact. Key {key['fingerprint']}" if key else "Record intact. No owner key yet",
     }
+
+
+VERDICTS = {
+    "better": "The failure behind it shows up less",
+    "better, could be luck": "The failure behind it shows up less, but that could be luck",
+    "no change": "The failure behind it shows up as often as before",
+    "worse": "The failure behind it shows up more. Consider revoking this",
+    "too early": "Too early to say",
+    "no failure to follow": "No recorded failure is tied to it, so only the sessions can be compared",
+}
+
+
+def effect(e: dict[str, Any]) -> str:
+    """What happened after one approval. Counts from different tasks, never called proof."""
+    before, after = e["counts"]["before"], e["counts"]["after"]
+    text = VERDICTS[e["verdict"]] + "."
+    if e["failure"]:
+        text += f" In {before['with_the_failure']} of {many(before['sessions'], 'session')} before, {after['with_the_failure']} of {after['sessions']} since."
+    a, b = e["metrics"]["before"]["call_success_rate"], e["metrics"]["after"]["call_success_rate"]
+    if a is not None and b is not None:
+        text += f" Tool calls that worked: {a:.0%} before, {b:.0%} since."
+    return text + (" A newer version has replaced it." if e["replaced"] else "")
+
+
+def arm(label: str, a: dict[str, Any], kind: str) -> str:
+    """One candidate of an experiment in one line."""
+    result = a.get("result")
+    if kind == "configuration":
+        said = f"{a['useful']} of {many(a['notes'], 'note')} named a failure that then happened, out of {a['possible']} that could be foreseen"
+    else:
+        said = f"passed {a['passed']} of {many(a['runs'], 'run')}" + (f", {a['not_counted']} not counted" if a["not_counted"] else "")
+        if a["runs"]:
+            said += f", usually {a['seconds']:g} s, {a['tokens']:g} tokens, ${a['cost']:.3f}"
+    sure = "" if a.get("clear", True) else ", but it could be luck"
+    return f"{label}: {said}." + (f" {_capital(result)}{' than today' if result in ('better', 'worse') else ''}{sure}." if result else "")
+
+
+def trial(x: dict[str, Any]) -> str:
+    if not x["intact"]:
+        return "The stored result was altered. Do not rely on it."
+    how = f"Model: {x['model']}. Benchmark version {x['benchmark']['version']}." if x["kind"] == "skill" else f"{many(x['summary']['arms']['today']['sessions'], 'past session')} replayed, without a model."
+    return "\n".join([how, *(arm(label, a, x["kind"]) for label, a in sorted(x["summary"]["arms"].items(), key=lambda item: (item[0] != "today", item[0])))])
+
+
+def results(report: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Lists of [text, more] under a heading."""
+    if report is None:
+        return []
+    months = []
+    for m in report["months"][:6]:
+        said = [f"{m['call_success_rate']:.0%} of tool calls worked", f"{m['clean_end_rate']:.0%} ended without a failure", f"{m['corrections_per_session']:.1f} corrections and {m['repeats_per_session']:.1f} repeated calls per session"]
+        usual = [f"{m['median_seconds']:g} s" if m["median_seconds"] else "", f"{m['median_tokens']:,.0f} tokens" if m["median_tokens"] else "", f"${m['median_cost']:.2f}" if m["median_cost"] else ""]
+        if any(usual):
+            said.append("usually " + ", ".join(filter(None, usual)))
+        months.append([f"{m['month']}, {({'pi': 'Pi', 'claude-code': 'Claude Code'}).get(m['host'], m['host'])}, {many(m['sessions'], 'session')}", "; ".join(said) + "."])
+    experiments = []
+    for x in report["experiments"]:
+        about = f"the skill {x['subject']}" if x["kind"] == "skill" else "the settings"
+        winner = x["summary"]["winner"]
+        experiments.append([f"{x['id']}: {about}, {f'{winner} won' if winner else 'nothing beat today'}", trial(x)])
+    return [
+        {"head": "Sessions by month", "items": months or [["Nothing measured yet. Run: aef ingest", ""]]},
+        {"head": "Did approved changes help?", "items": [[e["title"], effect(e)] for e in report["effects"]] or [["No approved change is in use yet.", ""]]},
+        {"head": "Latest experiments", "items": experiments or [["None yet. An experiment compares new versions with what you use today.", ""]]},
+        {"head": "Benchmarks you signed", "items": [[f"{b['skill']}, version {b['version']}", many(len(b["tests"]), "test")] for b in report["benchmarks"]] or [["None yet. Skill versions are only compared on tests you signed.", ""]]},
+    ]
 
 
 def _skill_use(seen: dict[str, Any]) -> str:
@@ -111,7 +180,7 @@ def _server_use(server: dict[str, Any]) -> str:
 
 def _activity(record: dict[str, Any], titles: dict[str, str]) -> str:
     detail = record["detail"]
-    about = titles.get(detail["proposal"], detail["proposal"]) if detail.get("proposal") else detail.get("server") or detail.get("query")
+    about = titles.get(detail["proposal"], detail["proposal"]) if detail.get("proposal") else detail.get("server") or detail.get("query") or detail.get("about")
     return f"{VERBS.get(record['action'], record['action'])}{f': {about}' if about else ''}"
 
 
@@ -163,6 +232,7 @@ def _facts(p: dict[str, Any]) -> list[tuple[str, str | None]]:
     decided = p.get("decided")
     return [
         *_about(p),
+        ("Experiment", f"{p['candidate']} did better than today in {p['experiment']}. The numbers are shown here." if p.get("tried") else None),
         ("Written by", {"agent": "The agent, in its own words", "rules": "Fixed rules, no model", "owner": "You", "cli": "Someone at the command line"}[p["author"]]),
         ("Your decision", f"{_capital(p['status'])} on {day(decided['at'])}" + (f". {decided['reason']}" if decided["reason"] else "") if decided else None),
     ]
@@ -186,6 +256,8 @@ def _about(p: dict[str, Any]) -> list[tuple[str, str | None]]:
                 ("Version", str(p["skill_version"])),
                 ("Test result", None if p["action"] == "deprecate" else _trial(p["trials"])),
             ]
+        case "benchmark":
+            return [("Why", p["reason"]), ("For the skill", p["skill"]), ("Version", str(p["benchmark_version"]))]
         case "mcp-install":
             e, s = p["evaluation"], p["source"]
             advice = {"avoid": "Avoid it", "look closely": "Look closely", "no concerns found": "No concerns found. That is not proof that it is safe."}[e["advice"]]
@@ -239,6 +311,16 @@ def _proof(p: dict[str, Any]) -> list[dict[str, Any]]:
     def box(text: str, look: str = "", *more: tuple[str, str], note: str = "") -> None:
         out.append({"texts": [[look, text], *map(list, more)], "note": note, "check": "", "good": True})
 
+    if p.get("tried"):
+        head("The experiment behind it")
+        box(trial(p["tried"]))
+    if p["kind"] == "benchmark":
+        for name, tests in (("The tests you sign", p["tests"]), ("The tests in use today", p["in_use"] if p["status"] == "proposed" else [])):
+            if tests:
+                head(name)
+            for t in tests:
+                files = "".join(f"\n\n{path}:\n{content}" for path, content in t["files"].items())
+                box(f"{t['name']}\n\n{t['prompt']}{files}", "whole", ("cmd", t["check"]))
     if p["kind"] == "skill":
         if p["difference"]:
             head("What changes")

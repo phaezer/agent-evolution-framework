@@ -44,6 +44,8 @@ class Session:
     path: str
     events: tuple[Event, ...]
     cost: float = 0.0
+    tokens: dict[str, int] = field(default_factory=dict)  # input, output, cached
+    seconds: int = 0
 
     @property
     def task_id(self) -> str:

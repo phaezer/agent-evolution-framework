@@ -36,5 +36,11 @@ Start with `aef mcp` (stdio). Thirty-two tools, all working. None can approve, r
 | `test_mcp_server` | `name`, `calls` (optional) | Starts a test, or returns its result. `calls` corrects wrong test calls |
 | `propose_mcp_registration` | `name`, `reason`, `hosts`, `evidence?` | Files a proposal |
 | `remove_mcp` | `name`, `reason` | Files a proposal |
+| `evaluate_improvement` | `proposal?` | Reads: sessions before and after a change |
+| `propose_benchmark` | `skill`, `tests`, `reason` | Files a proposal |
+| `compare_skill_candidates` | `skill`, `candidates`, `model`, `repeats?` | Runs containers, costs model usage |
+| `compare_settings` | `candidates` | Replays past sessions, free |
+| `list_experiments` | `experiment?` | Reads |
+| `promote_candidate` | `experiment`, `candidate`, `reason`, `evidence?` | Files a proposal |
 
-Left out: `approve_improvement` and `reject_improvement` (see [governance](governance.md)), and `evaluate_improvement`. For skills, `test_skill` does that work.
+Left out: `approve_improvement` and `reject_improvement` (see [governance](governance.md)).

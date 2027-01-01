@@ -74,6 +74,18 @@ class Repository:
         finally:
             self.git("checkout", "-q", "main")
 
+    def archive(self, experiment: str, files: dict[str, str]) -> None:
+        """Keep an experiment on a branch of its own. `main` never gets it, so it cannot touch what is in use."""
+        self.git("checkout", "-q", "-b", f"experiment/{experiment}", "main")
+        try:
+            self._write({f"experiments/{experiment}/{name}": text for name, text in files.items()})
+            self._commit(f"Experiment {experiment}", {"AEF-Experiment": experiment})
+        finally:
+            self.git("checkout", "-q", "main")
+
+    def archived(self, experiment: str) -> str:
+        return self.git("show", f"experiment/{experiment}:experiments/{experiment}/result.json", ok=(0, 128))
+
     def decide(self, item: dict[str, Any], content: dict[str, Any], config: dict[str, Any], skills: dict[str, str]) -> None:
         record = item["record"]
         branch = f"proposal/{record['proposal']}"

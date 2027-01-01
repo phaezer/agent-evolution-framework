@@ -23,11 +23,12 @@ flowchart LR
 | Adapters | `aef/adapters` | Turn a host's log into one shared `Session` shape |
 | Reflection | `aef/core/reflection` | Name failures, count them across sessions, draft proposals |
 | Memory | `aef/core/memory` | Embeddings, duplicates, contradictions, schema |
-| Evaluation | `aef/core/evaluation` | Compare programs by observed failures |
+| Evaluation | `aef/core/evaluation` | Measure sessions, judge experiments by fixed rules, replay settings |
 | Governance | `aef/core/governance` | Owner key, signed decisions, allowed moves |
 | Service | `aef/service.py` | The only part that touches the database and git |
 | MCP servers | `aef/acquire.py`, `aef/workshop.py`, `aef/servers.py`, `aef/relay.py` | Find, build and test, sign, and stand guard while one runs |
-| Git record | `aef/repository.py` | A branch per proposal, signed decisions on `main` |
+| Experiments | `aef/experiments.py` | Run, archive and promote candidates |
+| Git record | `aef/repository.py` | A branch per proposal and per experiment, signed decisions on `main` |
 | Surfaces | `aef/mcp`, `aef/api`, `aef/cli.py` | Agent, page, terminal |
 
 The core imports no adapter and no host. Reflection uses no clock, database or model, so the same evidence always gives the same result.

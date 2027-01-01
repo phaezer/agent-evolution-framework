@@ -87,11 +87,17 @@ dialog p { margin-top: .5rem; }
 #memory dt, #memory dd { padding: .5rem 0; border-bottom: 1px solid var(--line); margin: 0; font-variant-numeric: tabular-nums; }
 #memory dd { text-align: right; }
 
+.results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 2.5rem; margin-top: 1.25rem; }
+.results h3 { font-size: 1rem; font-weight: 600; padding-bottom: .375rem; border-bottom: 1px solid var(--ink); }
+.results ul { list-style: none; padding: 0; }
+.results li { padding: .5rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.results small { display: block; color: var(--soft); font-size: .875rem; white-space: pre-line; }
+
 @media (max-width: 48rem) {
   section { margin-top: 2.5rem; }
   .row { grid-template-columns: 1fr auto; }
   .row .strip { grid-column: 1 / -1; grid-row: 2; gap: 1px; }
-  .body, .foot { grid-template-columns: minmax(0, 1fr); }
+  .body, .foot, .results { grid-template-columns: minmax(0, 1fr); }
 }
 
 .keys ul { list-style: none; padding: 0; margin-bottom: 1rem; }

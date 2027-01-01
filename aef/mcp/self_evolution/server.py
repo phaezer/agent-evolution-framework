@@ -54,6 +54,14 @@ class SkillTest(BaseModel):
     check: str = Field(description="Shell command that exits 0 only when the work is right")
 
 
+class Settings(BaseModel):
+    """Only the settings to change. The rest stay as they are today."""
+
+    min_tasks: int | None = None
+    recall_min_score: float | None = None
+    recall_limit: int | None = None
+
+
 SkillText = Annotated[str, Field(description="The whole SKILL.md. Its frontmatter has exactly name and description")]
 SkillTests = Annotated[list[SkillTest], Field(min_length=1, max_length=5)]
 
@@ -285,5 +293,48 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
     def remove_mcp(name: ServerName, reason: Reason) -> dict[str, Any]:
         """Propose to stop using a server. Nothing changes until the owner approves."""
         return waiting(service.servers.remove(name, reason))
+
+    @server.tool()
+    @_explained
+    def evaluate_improvement(proposal: str | None = None) -> dict[str, Any]:
+        """Did an approved change help? Compares sessions before and after it. Without an id: the whole report with months, effects, regressions and experiments. Counts from different tasks, not proof."""
+        return service.experiments.effects(proposal)[0] if proposal else service.experiments.report(limit=10)
+
+    @server.tool()
+    @_explained
+    def propose_benchmark(skill: str, tests: SkillTests, reason: Reason) -> dict[str, Any]:
+        """Propose the tests that all versions of a skill are judged by. The owner signs them before any version is compared."""
+        return waiting(service.experiments.propose_benchmark(skill, [t.model_dump() for t in tests], reason), ". After approval: compare_skill_candidates")
+
+    @server.tool()
+    @_explained
+    def compare_skill_candidates(
+        skill: str, candidates: Annotated[dict[str, str], Field(description="1 to 4 different whole SKILL.md texts, each under a short label")],
+        model: Annotated[str, Field(description="provider/model that does the tasks. Each run costs model usage")], repeats: Annotated[int, Field(ge=1, le=5)] = 2,
+    ) -> dict[str, Any]:
+        """Start the signed benchmark for several texts of one skill and for what is in use today, in containers without network. Read the result later with list_experiments."""
+        return service.experiments.start_skill(skill, candidates, model, repeats)
+
+    @server.tool()
+    @_explained
+    def compare_settings(candidates: Annotated[dict[str, Settings], Field(description="1 to 4 sets of changes, each under a short label")]) -> dict[str, Any]:
+        """Replay past sessions under other settings for memory and reflection. Free, and changes nothing. Useful means a note named a failure that then really happened."""
+        done = service.experiments.run_settings({label: s.model_dump(exclude_none=True) for label, s in candidates.items()})
+        return {"id": done["id"], "summary": done["summary"]}
+
+    @server.tool()
+    @_explained
+    def list_experiments(experiment: str | None = None) -> dict[str, Any]:
+        """List finished experiments, or read one with every candidate and run. Also says whether one is running, and the last lines it printed."""
+        if experiment:
+            return service.experiments.read(experiment)
+        log = service.home / "experiment.log"
+        return {"running": running(service.home), "last_output": log.read_text()[-600:] if log.exists() else "", "experiments": service.experiments.list(10)}
+
+    @server.tool()
+    @_explained
+    def promote_candidate(experiment: str, candidate: str, reason: Reason, evidence: Related = None) -> dict[str, Any]:
+        """Propose a candidate that did better than today, exactly as it was tried. A new skill also needs evidence. Nothing changes until the owner approves."""
+        return waiting(service.experiments.promote(experiment, candidate, reason, evidence))
 
     return server

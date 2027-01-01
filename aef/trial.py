@@ -46,7 +46,7 @@ def sandbox() -> Iterator[str]:
 
 
 def _one(test: dict[str, Any], arm: str, text: str | None, model: str, run: Runner) -> dict[str, Any]:
-    result: dict[str, Any] = {"test": test["name"], "arm": arm, "outcome": "error", "skill_read": False, "cost": 0.0, "note": ""}
+    result: dict[str, Any] = {"test": test["name"], "arm": arm, "outcome": "error", "skill_read": False, "cost": 0.0, "seconds": 0, "tokens": 0, "calls": 0, "note": ""}
     with sandbox() as container, tempfile.TemporaryDirectory(prefix="aef-skill-") as folder:
         for path, content in test["files"].items():
             put = _docker("exec", "-i", container, "sh", "-c", 'mkdir -p "$(dirname "$1")" && cat > "$1"', "sh", f"/work/{path}", text=content)
@@ -58,7 +58,7 @@ def _one(test: dict[str, Any], arm: str, text: str | None, model: str, run: Runn
             (skills / parse_skill(text)["name"]).mkdir()
             (skills / parse_skill(text)["name"] / "SKILL.md").write_text(text)
         done = run(container, test["prompt"], skills, model)
-        result |= {"skill_read": done["skill_read"], "cost": done["cost"], "note": redact(done["note"])[:300]}
+        result |= {"skill_read": done["skill_read"], "cost": done["cost"], **{key: done.get(key, 0) for key in ("seconds", "tokens", "calls")}, "note": redact(done["note"])[:300]}
         if not done["finished"]:
             return result
         try:
