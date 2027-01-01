@@ -49,6 +49,7 @@ Write a class with these methods, add it to `aef/adapters/registry.py`, and test
 | `discover()` | Every session file |
 | `parse(path)` | A `Session`, or `None` |
 | `skills()` | Installed skills |
+| `slash_file()` | Where the host looks for the text behind `/aef`, or `None` |
 | `run_task(...)` | The result of one task, done in a container |
 | `registered_servers(home)`, `add_server(...)`, `remove_server(name)` | The approved servers in the host's own settings |
 

@@ -86,6 +86,13 @@ See [Experiments](experiments.md) and [Methods](methods.md). Here the ids of exp
 | `aef experiment compare <X-id> <first> <second>` | The lines that differ between two candidates |
 | `aef experiment promote <X-id> <candidate> --reason "..."` | Propose a winner |
 
+## In your agent
+
+| Command | What it does |
+|---|---|
+| `aef slash add <host>...` | Add [`/aef`](getting-started.md#type-aef-in-your-agent) to `claude-code`, `opencode` or `github-copilot-chat`, or refresh it. Pi has it from the extension |
+| `aef slash remove <host>...` | Take it out again |
+
 ## For programs
 
 Agents and the extension use these. You rarely need them.

@@ -16,7 +16,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from aef import container, page, telemetry, view
+from aef import container, page, slash, telemetry, view
 from aef.adapters.registry import ADAPTERS
 from aef.core.governance.decisions import IntegrityError
 from aef.core.governance.keys import WrongPassphrase
@@ -26,7 +26,7 @@ from aef.service import Service
 
 def _passphrase(prompt: str = "Passphrase: ") -> str:
     if not sys.stdin.isatty():
-        raise RuntimeError("This needs a person at a terminal.")
+        raise RuntimeError("This needs a person at a terminal. Run it in a terminal of your own, or decide on the review page: aef ui up")
     return getpass.getpass(prompt)
 
 
@@ -179,6 +179,9 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("verify", help="check that nothing was altered")
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("extension", help="print where the Pi extension is")
+    typed = sub.add_parser("slash", help="add the /aef command to your coding agents, or take it out")
+    typed.add_argument("action", choices=["add", "remove"])
+    typed.add_argument("hosts", nargs="+", choices=[host for host in ADAPTERS if host != "pi"], metavar="host", help="claude-code, opencode or github-copilot-chat. Pi has it from the extension")
     tui = sub.add_parser("tui", help="the review page in this terminal, for example over SSH")
     tui.add_argument("proposal", nargs="?", help="open this proposal first")
     ui = sub.add_parser("ui", help="start the review page in the background and open it, or stop it")
@@ -433,6 +436,12 @@ def run(args: argparse.Namespace, service: Service) -> int:
             build(service, lambda proposal: page.show(service.home, proposal)).run("stdio")
         case "extension":
             print(Path(__file__).parent / "extensions" / "pi")
+        case "slash":
+            for host in args.hosts:
+                if args.action == "add":
+                    print(f"/aef is ready in {host}, from its next session: {slash.add(host)}")
+                else:
+                    print(f"/aef is {'gone from' if slash.remove(host) else 'not in'} {host}.")
         case "ui":
             _ui(args, service)
         case "tui":

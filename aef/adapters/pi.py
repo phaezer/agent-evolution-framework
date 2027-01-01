@@ -27,6 +27,9 @@ class PiAdapter:
     def skills(self) -> list[dict[str, str]]:
         return read_skills(Path("~/.pi/agent/skills").expanduser(), Path("~/.agents/skills").expanduser())
 
+    def slash_file(self) -> Path | None:
+        return None
+
     def run_task(self, container: str, prompt: str, skills: Path | None, model: str) -> dict[str, Any]:
         extension = Path(__file__).parents[1] / "extensions" / "trial" / "index.ts"
         args = ["pi", "-ne", "-ns", "-nc", "-np", "--no-session", "--mode", "json", "--tools", "read,bash,edit,write", "--model", model, "-e", str(extension)]

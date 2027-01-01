@@ -41,7 +41,52 @@ function adapted(): boolean {
   }
 }
 
+// "/aef ingest" runs `aef ingest` right here, without a model. Anything that is not a command goes to the agent with the text the other hosts use.
+const SLASH = join(here, "..", "slash", "SKILL.md");
+const ENDLESS = /^(tui|demo|mcp|ui serve|server run)\b/;
+const OUTPUT_LIMIT = 20_000;
+
+function split(line: string): string[] {
+  return (line.match(/(?:"[^"]*"|'[^']*'|[^\s"']|["'])+/g) ?? []).map((word) => word.replace(/"([^"]*)"|'([^']*)'/g, (_, double, single) => double ?? single));
+}
+
+function slash(pi: ExtensionAPI) {
+  let known: Promise<string[]> | undefined;
+  const commands = () => (known ??= pi.exec(program, ["--help"], { timeout: 10000 }).then((help) => help.stdout.match(/\{([\w,-]+)\}/)?.[1].split(",") ?? [], () => []));
+  pi.registerCommand("aef", {
+    description: "Run an aef command, such as /aef ingest, or ask in plain words",
+    getArgumentCompletions: async (prefix) => {
+      const fitting = (await commands()).filter((name) => name.startsWith(prefix));
+      return fitting.length ? fitting.map((name) => ({ value: name, label: name })) : null;
+    },
+    handler: async (args, ctx) => {
+      const line = args.trim();
+      const words = split(line);
+      if (ENDLESS.test(words.join(" "))) {
+        ctx.ui.notify(`Run this in a terminal of your own: aef ${line}`, "warning");
+        return;
+      }
+      if (words.length && (await commands()).includes(words[0])) {
+        ctx.ui.setStatus("aef", `aef ${words[0]} is running`);
+        const done = await pi.exec(program, words).finally(() => ctx.ui.setStatus("aef", undefined));
+        // 2 means the words after the command made no sense to it, so they were meant for the agent.
+        if (done.code !== 2) {
+          const [out, err] = [done.stdout.trim(), done.stderr.trim()];
+          // After a failure only the reason is shown. Below a long printout it was read as a success.
+          const all = (done.code && err ? `Failed. ${err}` : [out, err].filter(Boolean).join("\n")) || "Done. It printed nothing.";
+          const shown = all.length > OUTPUT_LIMIT ? `${all.slice(0, OUTPUT_LIMIT)}\n[cut, ${all.length - OUTPUT_LIMIT} more characters]` : all;
+          pi.sendMessage({ customType: "aef-output", content: `\`aef ${line}\`\n\n\`\`\`\`\`text\n${shown}\n\`\`\`\`\``, display: true });
+          return;
+        }
+      }
+      const text = readFileSync(SLASH, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").replace("$ARGUMENTS", () => line);
+      pi.sendUserMessage(text.trim(), ctx.isIdle() ? undefined : { deliverAs: "followUp" });
+    },
+  });
+}
+
 export default function (pi: ExtensionAPI) {
+  slash(pi);
   const shown = adapted() ? {} : ({ exposure: "direct" } as const);
   // Registered here, not at session_start, so that it is connected before the first message.
   pi.registerMcpServer("aef", { command: program, args: ["mcp"], ...shown });
