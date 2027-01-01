@@ -25,6 +25,7 @@ def admin() -> str:
 def make(tmp_path: Path, admin: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Make]:
     for name in ("AEF_PI_SESSIONS", "AEF_CLAUDE_SESSIONS", "AEF_OPENCODE_DATA", "AEF_ADMIN_DSN"):
         monkeypatch.setenv(name, "")
+    monkeypatch.setenv("AEF_COPILOT_CHAT_USER", str(tmp_path / "copilot-user"))
     # Approving a server tells Claude Code and OpenCode. Tests must never touch the real settings.
     monkeypatch.setenv("OPENCODE_CONFIG_DIR", str(tmp_path / "opencode"))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))

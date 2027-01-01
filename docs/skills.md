@@ -1,6 +1,6 @@
 # Skills
 
-A skill is a `SKILL.md` that tells the agent how to do one kind of task. The agent may draft and test one. It is used only after you sign its exact text. Approved skills work in Pi with the AEF extension. Claude Code and OpenCode do not load them yet.
+A skill is a `SKILL.md` that tells the agent how to do one kind of task. The agent may draft and test one. It is used only after you sign its exact text. Approved skills work in Pi with the AEF extension. Claude Code, OpenCode and GitHub Copilot Chat do not load them yet.
 
 ## From failure to skill
 

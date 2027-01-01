@@ -30,6 +30,7 @@ Not sure which value is better? [Replay your past sessions](experiments.md#setti
 | `AEF_CLAUDE_SESSIONS` | `~/.claude/projects` | Where Claude Code's sessions are |
 | `AEF_CLAUDE_BIN` | `claude` | The Claude Code program |
 | `AEF_OPENCODE_DATA` | `~/.local/share/opencode` | Where OpenCode's database and older `storage/` folder are. Follows `XDG_DATA_HOME` |
+| `AEF_COPILOT_CHAT_USER` | VS Code's `Code/User` folder (`~/Library/Application Support/Code/User` on macOS, `$XDG_CONFIG_HOME/Code/User` on Linux, `%APPDATA%\Code\User` on Windows) | VS Code user-data folder containing Copilot Chat sessions. Stable and Insiders are searched by default |
 | `AEF_BIN` | Found by itself | The `aef` program that the Pi extension starts |
 | `AEF_TRIAL_MODEL` | | The model for `aef skill test` and `aef experiment skill` when `--model` is left out |
 | `AEF_TRIAL_IMAGE` | `python:3.12-slim` | The Docker image for skill tests and Python MCP servers |

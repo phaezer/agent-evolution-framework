@@ -9,10 +9,23 @@ An adapter teaches AEF to read one host's session files. It turns them into a `S
 | Pi | `~/.pi/agent/sessions`, JSONL version 3 | Used on real sessions. Has an extension |
 | Claude Code | `~/.claude/projects` | Used on real sessions. Approved servers are added to its settings |
 | OpenCode | `~/.local/share/opencode`: `opencode*.db`, and `storage/` from older versions | Used on real sessions in `storage/`. The database is tested against a copy of the tables in OpenCode 2.1.3. Approved servers are added to `opencode.json` |
+| GitHub Copilot Chat (VS Code) | VS Code `User/workspaceStorage` and global chat-session folders; JSONL mutation logs and older JSON files | Read-only. Tests use fixtures matching VS Code's storage format. Approved servers go in Copilot's user `mcp-config.json` |
 
 Codex and CodeCompanion are not supported. Any MCP client can still [use AEF's tools](getting-started.md#another-mcp-client).
 
 To read another folder, set the variables in [Configuration](configuration.md#environment-variables).
+
+## GitHub Copilot Chat in VS Code
+
+VS Code stores workspace sessions under `workspaceStorage/<workspace id>/chatSessions`; it also stores empty-window and transferred sessions in global storage. Current versions use append-only `.jsonl` mutation logs; older versions use `.json`. AEF reconstructs the session from the log without changing either file. Set `AEF_COPILOT_CHAT_USER` to a different VS Code `User` data directory. The default covers stable VS Code and VS Code Insiders.
+
+User messages become `user` events. Completed serialized tool calls become `tool` events, including terminal output and exit status. A canceled response becomes `stopped`; failed responses become `model_error`. Prompt and completion tokens are counted, but Copilot does not provide a monetary cost here.
+
+Personal skills are read from `$COPILOT_HOME/skills` (default `~/.copilot/skills`). AEF does not run Copilot's tools inside the skill-test container, so skill tests remain Pi-only.
+
+Approved MCP servers are written to `$COPILOT_HOME/mcp-config.json` (default `~/.copilot/mcp-config.json`) using Copilot's `mcpServers` format. Only `aef-...` entries for the current `AEF_HOME` are synchronized. Copilot Global configuration is also read by Copilot CLI.
+
+Sources: [VS Code chat storage](https://github.com/microsoft/vscode/blob/c4648a5720ccc97447ee1d12966883571e9cb047/src/vs/workbench/contrib/chat/common/model/chatSessionStore.ts), [mutation-log format](https://github.com/microsoft/vscode/blob/c4648a5720ccc97447ee1d12966883571e9cb047/src/vs/workbench/contrib/chat/common/model/objectMutationLog.ts), [Copilot MCP configuration](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), and [Copilot skill locations](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference#_skill-locations).
 
 ## OpenCode
 

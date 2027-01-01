@@ -6,7 +6,7 @@ AEF helps your coding agent stop repeating its mistakes. It reads the session fi
 
 ## How it works
 
-1. **Your agent works as usual.** Pi, Claude Code and OpenCode keep a log of every session.
+1. **Your agent works as usual.** Pi, Claude Code, OpenCode and GitHub Copilot Chat in VS Code keep a log of every session.
 2. **AEF reads the logs.** A failure seen in one session is only reported. The same failure in two or more sessions counts as *recurring*.
 3. **A proposal is filed.** It names the problem, the proof and a possible fix. Your agent can also draft a skill or find a tool that solves it.
 4. **You approve or reject.** Your passphrase or fingerprint signs the exact text you read. Without your signature, nothing proposed is used.
@@ -25,7 +25,7 @@ Your data stays on your computer. Only these things use the internet:
 
 | Word | Meaning |
 |---|---|
-| Host | The program your agent runs in: Pi, Claude Code or OpenCode |
+| Host | The program your agent runs in: Pi, Claude Code, OpenCode or VS Code with GitHub Copilot Chat |
 | Session | One log file of the host. AEF counts one session as one task |
 | Signature (of a failure) | A fixed name for a kind of failure, such as `missing-command:pandoc` |
 | Evidence | One recorded failure, with its file and line. Its id starts with `E-` |

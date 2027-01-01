@@ -2,10 +2,11 @@
 
 from aef.adapters.base import RuntimeAdapter
 from aef.adapters.claude_code import ClaudeCodeAdapter
+from aef.adapters.github_copilot_chat import GitHubCopilotChatAdapter
 from aef.adapters.opencode import OpenCodeAdapter
 from aef.adapters.pi import PiAdapter
 
-ADAPTERS: dict[str, type] = {"pi": PiAdapter, "claude-code": ClaudeCodeAdapter, "opencode": OpenCodeAdapter}
+ADAPTERS: dict[str, type] = {"pi": PiAdapter, "claude-code": ClaudeCodeAdapter, "opencode": OpenCodeAdapter, "github-copilot-chat": GitHubCopilotChatAdapter}
 
 
 def adapter(name: str) -> RuntimeAdapter:
