@@ -1,0 +1,47 @@
+# Governance and security
+
+## Who may do what
+
+| Level | Actions | In Phase 1 |
+|---|---|---|
+| 0 | Reflect, analyse, search, propose, store unreviewed notes | Automatic |
+| 1 | Sandboxed experiments | Not built |
+| 2 | Knowledge, merging and pruning memories, skill ideas | Your passphrase |
+| 3 | Settings, tools, permissions, network | Your passphrase |
+
+A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve. Approving an improvement allows work on it and installs nothing.
+
+`plan.md` section 9 lists `approve_improvement` and `reject_improvement` as MCP tools. They are left out on purpose: a tool an agent can call is not human approval.
+
+## How a decision is made
+
+1. `aef key` makes an Ed25519 key. The private half is stored encrypted with your passphrase (scrypt, ChaCha20-Poly1305).
+2. You decide on the page or in a terminal. The signature covers the exact text you saw. If the proposal changed meanwhile, the decision is refused.
+3. The decision joins a chain in which each entry holds the hash of the one before. The chain is kept in the database and in git.
+4. Every read replays the chain. If anything does not add up, nothing is trusted and the page says so.
+
+`aef verify` also checks the audit log, the git files, and that every commit on `main` belongs to a signed decision.
+
+## Threats
+
+| Threat | What happens |
+|---|---|
+| The agent approves through MCP | No such tool exists |
+| The agent uses its database login | It may not add decisions or change stored records |
+| The agent uses the administrator login | A forged or edited decision fails its signature |
+| A revocation is deleted from one copy | The other copy still counts |
+| A page in your browser posts a decision | Refused: other origin, and no passphrase |
+| Log text holds instructions | It never enters a prompt by itself. Search results call it untrusted |
+| Secrets in logs | Removed by pattern before storage |
+
+## Limits
+
+- Anything running as your user can delete `~/.aef`, and can read `admin.env`. Deleting is visible, not prevented.
+- Changing both copies of the chain together, by cutting decisions off the end, is not detected by the chain. The audit log shows a gap unless it is rebuilt too.
+- Until you make your key, another program could make one first. Do it right after `make up`. The page shows the key's fingerprint.
+- A program that changes AEF's own code, or records your typing, can learn the passphrase. Full protection needs a separate user account.
+- An agent can write a false session file and read it in. The page compares proof with the session file, which shows that the file says so, not that it is true.
+
+## Undo
+
+Revoke the decision. Earlier knowledge, settings or memories come back. Git keeps the whole history in `~/.aef/repository`.

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What keeps going wrong</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23c2371c' d='M0 3h2v2H0zm3 0h2v2H3zm3 0h2v2H6z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/page.css">
+</head>
+<body>
+<header class="bar">
+  <span class="name">Agent Evolution Framework</span>
+  <span id="integrity" class="integrity" role="status"></span>
+</header>
+<main id="main" aria-busy="true">
+  <section class="lead">
+    <h1 id="headline">Reading the record…</h1>
+    <p id="subline"></p>
+  </section>
+  <section id="alarm" class="alarm" hidden></section>
+  <section id="setup" class="setup" hidden>
+    <h2>Make your owner key first</h2>
+    <p>Nothing can be approved without it. Do this now, before an agent on this machine could. There is no way to recover the passphrase.</p>
+    <form id="keyform">
+      <label>Passphrase, 10 or more characters<input type="password" name="passphrase" minlength="10" required autocomplete="new-password"></label>
+      <label>The same again<input type="password" name="again" minlength="10" required autocomplete="new-password"></label>
+      <button class="primary">Make the key</button>
+      <p class="formerror" role="alert"></p>
+    </form>
+  </section>
+  <section class="chart" aria-labelledby="charthead">
+    <div class="sectionhead"><h2 id="charthead">Failures by session</h2><p id="chartnote"></p></div>
+    <div id="rows"></div>
+  </section>
+  <section aria-labelledby="prophead">
+    <div class="sectionhead"><h2 id="prophead">Waiting for you</h2><p>Approving allows work on an idea. It installs nothing.</p></div>
+    <div id="waiting"></div>
+    <div id="decidedwrap" hidden><h2>Decided</h2><div id="decided"></div></div>
+  </section>
+  <section class="foot">
+    <div><h2>Approved knowledge</h2><ul id="knowledge"></ul></div>
+    <div><h2>In memory</h2><dl id="memory"></dl></div>
+    <div><h2>Latest activity</h2><ol id="audit"></ol></div>
+  </section>
+</main>
+<dialog id="sign" aria-labelledby="signhead">
+  <form id="signform">
+    <h2 id="signhead"></h2>
+    <p id="signtext"></p>
+    <label>Reason (optional)<input name="reason" maxlength="500" autocomplete="off"></label>
+    <label>Your passphrase<input type="password" name="passphrase" required autocomplete="current-password"></label>
+    <p class="formerror" role="alert"></p>
+    <div class="actions"><button class="primary" id="signbutton"></button><button type="button" id="cancel">Cancel</button></div>
+  </form>
+</dialog>
+<script type="module" src="/static/page.js"></script>
+</body>
+</html>

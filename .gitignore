@@ -1,0 +1,7 @@
+*.tgz
+.100x/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
