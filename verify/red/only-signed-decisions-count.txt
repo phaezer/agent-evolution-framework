@@ -1,0 +1,31 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_properties.py
+# defect: aef/core/governance/decisions.py:45 edit: signatures are not checked
+# exit: 1
+# digest: 1e7cf813037ba80b
+FAIL  only-signed-decisions-count. a planted defect made the check fail at aef/core/governance/decisions.py:45: edit: signatures are not checked (exit 1)
+....F..                                                                  [100%]
+=================================== FAILURES ===================================
+_____________ test_every_single_change_to_a_signed_chain_is_caught _____________
+
+key = (<aef.core.governance.keys.OwnerKey object at 0x10c667b60>, <cryptography.hazmat.bindings._rust.openssl.ed25519.Ed25519PrivateKey object at 0x10c70cb20>)
+
+    def test_every_single_change_to_a_signed_chain_is_caught(key):
+        owner, private = key
+        good = chain(private, [("P-1", "approve"), ("P-2", "reject"), ("P-1", "revoke")])
+        assert replay(good, owner.check)
+        stranger = Ed25519PrivateKey.generate()
+        for n, field in itertools.product(range(3), good[0]["record"]):
+            changed: list[dict[str, Any]] = [dict(i, record=dict(i["record"])) for i in good]
+            changed[n]["record"][field] = 99 if field == "seq" else "approve" if changed[n]["record"][field] != "approve" else "reject"
+            with pytest.raises(IntegrityError):
+                replay(changed, owner.check)
+            changed[n]["hash"] = digest(changed[n]["record"])
+>           with pytest.raises(IntegrityError):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE IntegrityError
+
+tests/test_properties.py:109: Failed
+=========================== short test summary info ============================
+FAILED tests/test_properties.py::test_every_single_change_to_a_signed_chain_is_caught
+1 failed, 6 passed in 0.25s

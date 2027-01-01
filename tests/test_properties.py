@@ -122,3 +122,12 @@ def test_a_cut_tail_is_restored_from_the_other_copy(key):
     assert reconcile(full[:1], full) == reconcile(full, full[:1]) == full
     with pytest.raises(IntegrityError):
         reconcile(full, chain(private, [("P-2", "approve")]))
+
+
+def test_two_signed_chains_cannot_be_spliced(key):
+    """Every signature and number is right here. Only the link to the decision before is wrong."""
+    owner, private = key
+    one = chain(private, [("P-1", "approve"), ("P-2", "reject")])
+    other = chain(private, [("P-3", "approve"), ("P-4", "approve")])
+    with pytest.raises(IntegrityError):
+        replay([one[0], other[1]], owner.check)

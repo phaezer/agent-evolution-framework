@@ -1,0 +1,10 @@
+ts	id	event	commit	hash	note	result
+2027-01-01T15:26:32Z	recurs-only-across-tasks	add	ff0fe5c	aed20da951238694	A failure seen in one task is never called recurring and never gets a proposal; every drafted proposal cites existing evidence from two or more tasks	unchecked
+2027-01-01T15:26:32Z	only-signed-decisions-count	add	ff0fe5c	61c95b3845aa4428	A proposal changes status only through a signed, chained decision that makes one of the three allowed moves	unchecked
+2027-01-01T15:26:32Z	recurs-only-across-tasks	run	ff0fe5c	aed20da951238694	exit 0, 0.9 s	holds
+2027-01-01T15:26:33Z	only-signed-decisions-count	run	ff0fe5c	61c95b3845aa4428	exit 0, 0.5 s	holds
+2027-01-01T15:26:38Z	recurs-only-across-tasks	mutate	ff0fe5c	aed20da951238694	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/recurs-only-across-tasks.txt	killed 4 of 4
+2027-01-01T15:26:44Z	only-signed-decisions-count	mutate	ff0fe5c	61c95b3845aa4428	killed 4, survived 1, invalid 0. 5 planted. Report in verify/mutation/only-signed-decisions-count.txt	killed 4 of 5
+2027-01-01T15:27:21Z	only-signed-decisions-count	mutate	ff0fe5c	61c95b3845aa4428	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/only-signed-decisions-count.txt	killed 5 of 5
+2027-01-01T15:27:22Z	recurs-only-across-tasks	run	ff0fe5c	aed20da951238694	exit 0, 0.6 s	holds
+2027-01-01T15:27:22Z	only-signed-decisions-count	run	ff0fe5c	61c95b3845aa4428	exit 0, 0.5 s	holds

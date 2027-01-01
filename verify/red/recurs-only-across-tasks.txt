@@ -1,0 +1,22 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_properties.py
+# defect: aef/core/reflection/engine.py:281 edit: a setting can lower the threshold below two
+# exit: 1
+# digest: 555323980aeb8c54
+FAIL  recurs-only-across-tasks. a planted defect made the check fail at aef/core/reflection/engine.py:281: edit: a setting can lower the threshold below two (exit 1)
+.F....                                                                   [100%]
+=================================== FAILURES ===================================
+______________________ test_a_lower_threshold_is_ignored _______________________
+
+    def test_a_lower_threshold_is_ignored():
+        for setting in (-1, 0, 1, 2):
+>           assert engine.classify("usage:x", "procedure", 1, False, setting) not in engine.RECURRING
+E           AssertionError: assert 'recurring procedural problem' not in {'missing executable capability', 'recurring procedural problem', 'systemic limitation'}
+E            +  where 'recurring procedural problem' = <function classify at 0x10a66e160>('usage:x', 'procedure', 1, False, -1)
+E            +    where <function classify at 0x10a66e160> = engine.classify
+E            +  and   {'missing executable capability', 'recurring procedural problem', 'systemic limitation'} = engine.RECURRING
+
+tests/test_properties.py:49: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_properties.py::test_a_lower_threshold_is_ignored - Assertio...
+1 failed, 5 passed in 0.29s
