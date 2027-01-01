@@ -2,9 +2,10 @@
 
 from aef.adapters.base import RuntimeAdapter
 from aef.adapters.claude_code import ClaudeCodeAdapter
+from aef.adapters.opencode import OpenCodeAdapter
 from aef.adapters.pi import PiAdapter
 
-ADAPTERS: dict[str, type] = {"pi": PiAdapter, "claude-code": ClaudeCodeAdapter}
+ADAPTERS: dict[str, type] = {"pi": PiAdapter, "claude-code": ClaudeCodeAdapter, "opencode": OpenCodeAdapter}
 
 
 def adapter(name: str) -> RuntimeAdapter:

@@ -2,7 +2,7 @@
 
 AEF reads what your coding agent really did and finds the failures that keep coming back, each with the log lines that prove it. It proposes a fix only when the same failure shows up in two or more separate sessions, and only you can approve one.
 
-It reads Pi and Claude Code sessions. Nothing is installed, changed or approved for you. Everything stays on this machine.
+It reads Pi, Claude Code and OpenCode sessions. Nothing is installed, changed or approved for you. Everything stays on this machine.
 
 ## Start
 
@@ -56,7 +56,7 @@ Any other MCP client can start the server with `aef mcp`.
 | `aef up`, `aef down` | Start the database, or stop it and the review page. The data stays |
 | `aef tui [id]` | The review page in the terminal, for example over SSH |
 | `aef ui up`, `aef ui down` | Start the review page in the background and open it, or stop it |
-| `aef ingest [--host pi] [--file F]` | Read sessions and file what recurs |
+| `aef ingest [--host pi\|claude-code\|opencode] [--file F]` | Read sessions and file what recurs |
 | `aef problems` | What fails, recurring first |
 | `aef reflect pi:<session id>` | The full reflection on one session |
 | `aef recall "<prompt>"` | The notes an agent would get for that prompt, or nothing |

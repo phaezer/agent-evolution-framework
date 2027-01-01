@@ -650,7 +650,8 @@ class Service:
 
     def _source_check(self, item: Evidence) -> str:
         """Read the original session file again and compare. The stored copy is not taken on trust."""
-        if not (file := Path(item.path)).exists():
+        file = Path(item.path)
+        if not Path(item.path.partition("#")[0]).exists():  # `file.db#id` names one session inside a database file.
             return "the session file is gone"
         session = adapter(item.task_id.split(":")[0]).parse(file)
         again = {e.id: e for e in engine.collect(session)} if session else {}

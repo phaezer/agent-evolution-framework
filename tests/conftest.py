@@ -23,9 +23,10 @@ def admin() -> str:
 
 @pytest.fixture
 def make(tmp_path: Path, admin: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Make]:
-    for name in ("AEF_PI_SESSIONS", "AEF_CLAUDE_SESSIONS", "AEF_ADMIN_DSN"):
+    for name in ("AEF_PI_SESSIONS", "AEF_CLAUDE_SESSIONS", "AEF_OPENCODE_DATA", "AEF_ADMIN_DSN"):
         monkeypatch.setenv(name, "")
-    # Approving a server tells Claude Code. Tests must never touch the real settings.
+    # Approving a server tells Claude Code and OpenCode. Tests must never touch the real settings.
+    monkeypatch.setenv("OPENCODE_CONFIG_DIR", str(tmp_path / "opencode"))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
     monkeypatch.setenv("AEF_CLAUDE_BIN", "false")
     cleaners = []

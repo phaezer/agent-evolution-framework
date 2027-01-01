@@ -11,7 +11,7 @@ flowchart LR
   I -->|yes| T[Build, scan, test<br>in a closed container]
   W --> T
   T --> R{You: may exactly this<br>image be used?}
-  R -->|yes| U[Pi and Claude Code]
+  R -->|yes| U[Pi, Claude Code and OpenCode]
   U --> M[Calls counted]
 ```
 
@@ -46,6 +46,7 @@ Images stay in Docker, so that going back works. List them with `docker images '
 
 - **Pi**: the extension asks for the approved servers at every start and again at each message, so an approval, an update or a removal counts from your next message, without a restart. Nothing is stored in Pi.
 - **Claude Code**: approving runs `claude mcp add` for your user, and revoking runs `claude mcp remove`. Only entries named `aef-...` that belong to this data folder are touched.
+- **OpenCode**: approving adds a `local` entry under `mcp` in `~/.config/opencode/opencode.json` (or `$OPENCODE_CONFIG_DIR/opencode.json`), and revoking takes it out. OpenCode merges that file with `opencode.jsonc`, so AEF never edits `opencode.jsonc` and your comments stay. Only entries named `aef-...` that belong to this data folder are touched. OpenCode reads its settings at start, so an approval counts from its next session.
 
 ## Limits
 

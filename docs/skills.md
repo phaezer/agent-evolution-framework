@@ -8,7 +8,7 @@ A skill is a `SKILL.md` that tells the agent how to do one kind of task. The age
 2. The agent searches the skills that exist, then drafts a new one or a new version, with 1 to 5 tests. The draft gets its own git branch.
 3. `aef skill test <id> --model provider/model` runs each test with the draft and with what is in use today.
 4. You read the text, the changed lines and the result on the page, then approve or reject.
-5. The next Pi session started with the AEF extension loads it. Claude Code does not load these skills yet.
+5. The next Pi session started with the AEF extension loads it. Claude Code and OpenCode do not load these skills yet.
 6. The page counts how often the failure behind the skill showed up before and after. That is a count, not proof that the skill caused the change.
 
 Rolling back and retiring a skill are proposals too. Revoking an approval brings the version before it back.
