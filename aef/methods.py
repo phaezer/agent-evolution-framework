@@ -1,4 +1,4 @@
-"""Phase 5: replace parts of the framework itself. A method is tried on a signed history, and its choices are always checked outside its container."""
+"""Replace parts of the framework itself. A method is tried on a signed history, and its choices are always checked outside its container."""
 
 from __future__ import annotations
 
