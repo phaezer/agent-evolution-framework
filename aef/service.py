@@ -346,11 +346,12 @@ class Service:
             found = self._search(conn, trust, prompt, None, host, None, 25, config["recall_min_score"], ("rules",))
             recurring = {p["signature"] for p in engine.find_problems(self._evidence(conn), config["min_tasks"]) if p["recurring"]}
             notes: list[str] = []
+            # Failures of the model itself are for the owner. An agent that can read a note has a working model.
             for item in found:
                 if item["trusted"]:
                     notes.append(f"Approved by the owner: {item['body']}")
                 else:
-                    notes += [f"Seen in several earlier sessions, not reviewed: {engine.advice(s)['lesson']}" for s in item["signatures"] if s in recurring]
+                    notes += [f"Seen in several earlier sessions, not reviewed: {engine.advice(s)['lesson']}" for s in item["signatures"] if s in recurring and not s.startswith(("model:", "network:model"))]
             notes = list(dict.fromkeys(notes))[: config["recall_limit"]]
         if not notes:
             return ""

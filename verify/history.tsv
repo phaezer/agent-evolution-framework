@@ -11,3 +11,7 @@ ts	id	event	commit	hash	note	result
 2027-01-01T15:33:43Z	recurs-only-across-tasks	run	215ed7c	7d927fe031feac22	exit 0, 0.8 s	holds
 2027-01-01T15:33:43Z	only-signed-decisions-count	run	215ed7c	61c95b3845aa4428	exit 0, 0.8 s	holds
 2027-01-01T15:33:53Z	recurs-only-across-tasks	sync	215ed7c	7d927fe031feac22	Read the diff: only line wrapping by the formatter, no logic changed	holds
+2027-01-01T15:37:55Z	recurs-only-across-tasks	run	42a4952	445a467253ab392f	exit 0, 0.6 s	holds
+2027-01-01T15:37:55Z	only-signed-decisions-count	run	42a4952	61c95b3845aa4428	exit 0, 0.8 s	holds
+2027-01-01T15:37:56Z	recurs-only-across-tasks	sync	42a4952	445a467253ab392f	Read the change: wording of model-credit only	holds
+2027-01-01T15:37:56Z	only-signed-decisions-count	sync	42a4952	61c95b3845aa4428	Read the change: wording of model-credit only	holds

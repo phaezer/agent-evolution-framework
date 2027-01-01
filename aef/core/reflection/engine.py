@@ -94,10 +94,10 @@ _ADVICE: dict[str, dict[str, Any]] = {
         "risk": 2,
     },
     "model-credit": {
-        "title": "Sessions start with no credit left",
-        "cause": "The account behind the model had run out of credit.",
+        "title": "The model account has no credit or quota left",
+        "cause": "The account behind the model had no credit left, or its plan does not allow the call.",
         "lesson": "Model credit has run out here before. Tell the owner when a call is refused for credit.",
-        "fix": "The owner adds credit, or sets a warning before it runs out.",
+        "fix": "The owner adds credit, changes the plan, or picks another model.",
         "benefit": "Work is not cut off partway.",
         "type": "environment",
         "reuse": 3,

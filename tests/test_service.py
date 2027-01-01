@@ -211,3 +211,18 @@ def test_database_errors_are_plain(service, monkeypatch):
     monkeypatch.setattr(service.database, "agent", lambda: "host=127.0.0.1 port=1 connect_timeout=1")
     with pytest.raises(psycopg.OperationalError):
         service.problems()
+
+
+def test_model_trouble_is_shown_to_the_owner_but_never_to_an_agent(make):
+    def broke(folder):
+        for n in (1, 2):
+            file = write_session(folder, f"s{n}", f"Task {n}", [good("ls")], n)
+            lines = file.read_text().splitlines()
+            last = json.loads(lines[-1])
+            last["id"] = f"err{n}"
+            last["message"] = {"role": "assistant", "content": [], "stopReason": "error", "errorMessage": "Your credit balance is too low"}
+            file.write_text("\n".join([*lines, json.dumps(last)]))
+
+    service = make(broke)
+    assert [p["signature"] for p in service.problems(recurring_only=True)] == ["model:credit"]
+    assert service.recall("The model account has no credit or quota left") == ""

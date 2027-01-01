@@ -6,6 +6,7 @@ import argparse
 import getpass
 import json
 import os
+import signal
 import sys
 import tempfile
 from pathlib import Path
@@ -143,6 +144,7 @@ def run(args: argparse.Namespace, service: Service) -> int:
         case "demo":
             from aef.demo import PASSPHRASE, prepare
 
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # So that the demo database is removed then too.
             with tempfile.TemporaryDirectory(prefix="aef-demo-") as folder:
                 demo, clean = prepare(Path(folder), service.admin_dsn())
                 try:
