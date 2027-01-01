@@ -17,7 +17,7 @@ VERSION = re.compile(r"[0-9][A-Za-z0-9.+!-]*")
 PINNED = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9,_-]+\])?==[0-9][A-Za-z0-9.+!]*")
 SECRET = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 IMAGE = re.compile(r"sha256:[0-9a-f]{64}")
-HOSTS = ("pi", "claude-code", "opencode")
+HOSTS = ("pi", "claude-code", "opencode", "github-copilot-chat")
 MAX_CODE = 60_000
 # A secret of one of these names would change how the container itself runs.
 RESERVED = {"PATH", "HOME", "LD_PRELOAD", "LD_LIBRARY_PATH", "PYTHONPATH", "PYTHONSTARTUP", "NODE_OPTIONS", "NODE_PATH"}

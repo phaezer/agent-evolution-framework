@@ -378,6 +378,24 @@ def test_opencode_lists_exactly_the_approved_servers(service: Service, offline: 
     assert json.loads(config.read_text())["mcp"] == {"aef-other": others}
 
 
+def test_copilot_chat_lists_exactly_the_approved_servers(service: Service, offline: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = tmp_path / "copilot"
+    monkeypatch.setenv("COPILOT_HOME", str(home))
+    config = home / "mcp-config.json"
+    config.parent.mkdir()
+    others = {"type": "stdio", "command": "x", "args": [], "env": {"AEF_HOME": "/somewhere/else"}}
+    config.write_text(json.dumps({"mcpServers": {"aef-other": others}}))
+    own(service)
+    pid = service.servers.propose_registration("words", "It passed its tests", ["github-copilot-chat"])
+    approve(service, pid)
+    there = json.loads(config.read_text())["mcpServers"]
+    assert set(there) == {"aef-other", "aef-words"}
+    assert there["aef-words"]["args"] == ["-m", "aef", "server", "run", "words"]
+    assert there["aef-words"]["env"] == {"AEF_HOME": str(service.home)}
+    service.decide(pid, "revoke", PASSPHRASE, service.proposal(pid)["content_hash"])
+    assert json.loads(config.read_text())["mcpServers"] == {"aef-other": others}
+
+
 def test_a_host_that_fails_does_not_undo_the_decision(service: Service, offline: None) -> None:
     own(service)
     done = approve(service, service.servers.propose_registration("words", "It passed its tests", ["claude-code"]))

@@ -8,10 +8,12 @@ flowchart LR
     Pi[Pi sessions]
     CC[Claude Code sessions]
     OC[OpenCode sessions]
+    VS[VS Code Copilot Chat sessions]
   end
   Pi --> AD[Adapters]
   CC --> AD
   OC --> AD
+  VS --> AD
   AD --> RE[Reflection<br>pure functions]
   RE --> S[Service]
   S <--> DB[(PostgreSQL<br>pgvector)]

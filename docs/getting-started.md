@@ -108,6 +108,20 @@ MCP servers you approve for Claude Code are added to it by themselves. Approved 
 
 MCP servers you approve for OpenCode are added to that same file by themselves, as `aef-<name>`, and count from its next session. AEF never edits `opencode.jsonc`. Approved skills and start-of-task warnings work in Pi only.
 
+### GitHub Copilot Chat in VS Code
+
+`aef ingest` reads Copilot Chat sessions from VS Code's local session store. To give Copilot AEF's tools, add this to `$COPILOT_HOME/mcp-config.json` (default `~/.copilot/mcp-config.json`):
+
+```json
+{
+  "mcpServers": {
+    "aef": { "type": "stdio", "command": "aef", "args": ["mcp"], "tools": ["*"] }
+  }
+}
+```
+
+MCP servers you approve for Copilot Chat are added to the same global file as `aef-<name>`. Copilot Global configuration is also used by Copilot CLI. AEF reads personal skills from `$COPILOT_HOME/skills`; approved skills and start-of-task warnings work in Pi only.
+
 ### Another MCP client
 
 Start the server with the command `aef` and the argument `mcp`.
@@ -123,8 +137,8 @@ Start the server with the command `aef` and the argument `mcp`.
 
 **Remove:**
 
-1. Revoke the MCP servers you approved, so that Claude Code and OpenCode no longer list them.
-2. If you connected an agent, take AEF out of it: `pi remove "$(aef extension)"`, `claude mcp remove --scope user aef`, or the `aef` entry in `opencode.json`.
+1. Revoke the MCP servers you approved, so that Claude Code, OpenCode and Copilot no longer list them.
+2. If you connected an agent, take AEF out of it: `pi remove "$(aef extension)"`, `claude mcp remove --scope user aef`, or the `aef` entry in `opencode.json` or Copilot's `mcp-config.json`.
 3. Run `aef down`.
 4. Uninstall with `brew uninstall agent-evolution-framework` or `pipx uninstall agent-evolution-framework`.
 
