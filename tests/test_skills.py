@@ -195,6 +195,7 @@ def test_the_container_is_sealed() -> None:
     import subprocess
 
     with sandbox() as box:
+
         def sh(command: str) -> int:
             return subprocess.run(["docker", "exec", box, "sh", "-c", command], capture_output=True, check=False).returncode
 

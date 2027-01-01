@@ -116,17 +116,79 @@ const WORDS = {
   prune: "These memories are no longer used. Revoking brings them back.",
   configuration: "These settings take effect right away.",
 };
+const hex = (buffer) => [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+const bytes = (text) => Uint8Array.from(text.match(/../g), (pair) => parseInt(pair, 16));
+const fromId = (id) => Uint8Array.from(atob(id.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+const random = () => crypto.getRandomValues(new Uint8Array(32));
+const canPasskey = Boolean(globalThis.PublicKeyCredential) && location.hostname === "localhost";
+let passkeys = [];
+
+// The passkey makes the same secret for the same input, and only after a fingerprint, a PIN or a touch. That secret opens the owner key.
+async function usePasskey(list) {
+  const evalByCredential = Object.fromEntries(list.map((p) => [p.id, { first: bytes(p.input) }]));
+  let found;
+  try {
+    found = await navigator.credentials.get({ publicKey: { rpId: "localhost", challenge: random(), userVerification: "required",
+      allowCredentials: list.map((p) => ({ type: "public-key", id: fromId(p.id) })), extensions: { prf: { evalByCredential } } } });
+  } catch { throw new Error("The passkey was not used. Try again, or use your passphrase."); }
+  const secret = found.getClientExtensionResults().prf?.results?.first;
+  if (!secret) throw new Error("This browser cannot open the key with a passkey. Use your passphrase.");
+  return { id: found.id, secret: hex(secret) };
+}
+
+async function addPasskey(unlock) {
+  const { input } = await call("/api/passkeys/begin", unlock);
+  let made;
+  try {
+    made = await navigator.credentials.create({ publicKey: { rp: { id: "localhost", name: "Agent Evolution Framework" }, user: { id: random(), name: "AEF owner", displayName: "AEF owner" },
+      challenge: random(), pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], excludeCredentials: passkeys.map((p) => ({ type: "public-key", id: fromId(p.id) })),
+      authenticatorSelection: { userVerification: "required", residentKey: "preferred" }, extensions: { prf: {} } } });
+  } catch (error) { throw new Error(error.name === "InvalidStateError" ? "This device is already added." : "No passkey was added. Try again when you are ready."); }
+  if (!made.getClientExtensionResults().prf?.enabled) throw new Error("This device or browser lacks the passkey feature this needs (PRF). Keep using your passphrase. You can delete the unused passkey for localhost in your password settings.");
+  // Used once right away, so a passkey that does not work is never stored.
+  const fresh = await usePasskey([{ id: made.id, input }]);
+  await call("/api/passkeys", { ...unlock, new: fresh, input });
+}
+
 let pending;
-function sign(proposal, action) {
-  pending = { proposal, action };
-  const label = action[0].toUpperCase() + action.slice(1);
-  $("signhead").textContent = `${label}: ${proposal.title}`;
-  $("signtext").textContent = action === "approve" ? (proposal.action === "deprecate" ? "The agent stops using this skill. Revoking brings it back." : WORDS[proposal.kind]) : action === "reject" ? "It is not proposed again. This cannot be undone." : "The approval ends and its effect is undone. This cannot be undone.";
-  $("signbutton").textContent = `${label} and sign`;
-  $("signform").reset();
-  $("signform").querySelector(".formerror").textContent = "";
+function ask({ head, text, button, fields = [], work }) {
+  const form = $("signform");
+  pending = { button, work, passkey: canPasskey && passkeys.length > 0 };
+  $("signhead").textContent = head;
+  $("signtext").textContent = text;
+  form.reset();
+  form.querySelector(".formerror").textContent = "";
+  for (const name of ["reason", "fresh", "again"]) {
+    form.querySelector(`[data-field=${name}]`).hidden = !fields.includes(name);
+    form.elements[name].required = name !== "reason" && fields.includes(name);
+  }
+  method();
   $("sign").showModal();
-  $("signform").elements.passphrase.focus();
+  ([...form.querySelectorAll("label:not([hidden]) input")].find((input) => input.required) ?? $("signbutton")).focus();
+}
+function method() {
+  const form = $("signform");
+  form.querySelector("[data-field=passphrase]").hidden = pending.passkey;
+  form.elements.passphrase.required = !pending.passkey;
+  $("signbutton").textContent = pending.passkey ? `${pending.button} with passkey` : pending.button;
+  $("other").textContent = pending.passkey ? "Use passphrase" : "Use passkey";
+  $("other").hidden = !(canPasskey && passkeys.length);
+}
+$("other").addEventListener("click", () => {
+  pending.passkey = !pending.passkey;
+  method();
+  if (!pending.passkey) $("signform").elements.passphrase.focus();
+});
+function sign(proposal, action) {
+  const label = action[0].toUpperCase() + action.slice(1);
+  ask({
+    head: `${label}: ${proposal.title}`, button: `${label} and sign`, fields: ["reason"],
+    text: action === "approve" ? (proposal.action === "deprecate" ? "The agent stops using this skill. Revoking brings it back." : WORDS[proposal.kind]) : action === "reject" ? "It is not proposed again. This cannot be undone." : "The approval ends and its effect is undone. This cannot be undone.",
+    work: async (unlock, { reason }) => {
+      await call(`/api/proposals/${proposal.id}/decide`, { ...unlock, action, reason, content_hash: proposal.content_hash });
+      return () => { $(proposal.id).open = true; };
+    },
+  });
 }
 $("cancel").addEventListener("click", () => $("sign").close());
 async function submit(event, work) {
@@ -138,13 +200,28 @@ async function submit(event, work) {
   button.disabled = true;
   try { await work(Object.fromEntries(new FormData(form))); } catch (problem) { error.textContent = problem.message; } finally { button.disabled = false; }
 }
-$("signform").addEventListener("submit", (event) => submit(event, async ({ passphrase, reason }) => {
-  const { proposal, action } = pending;
-  await call(`/api/proposals/${proposal.id}/decide`, { action, passphrase, reason, content_hash: proposal.content_hash });
+$("signform").addEventListener("submit", (event) => submit(event, async (values) => {
+  const { passkey, work } = pending;
+  if (values.fresh !== values.again) throw new Error("The two new passphrases do not match.");
+  const after = await work(passkey ? { passkey: await usePasskey(passkeys) } : { passphrase: values.passphrase }, values);
   $("sign").close();
   await load();
-  $(proposal.id).open = true;
+  after?.();
 }));
+$("addkey").addEventListener("click", () => ask({ head: "Add Touch ID or a security key", button: "Continue", text: "First show that it is you. Your browser then asks twice: once to make the passkey and once to try it.", work: addPasskey }));
+$("newpass").addEventListener("click", () => ask({ head: "Change passphrase", button: "Change it", fields: ["fresh", "again"], text: "Your key and everything you approved stay the same. The old passphrase stops working.", work: (unlock, { fresh }) => call("/api/passphrase", { ...unlock, new: fresh }).then(() => {}) }));
+function showKeys(data) {
+  passkeys = data.passkeys;
+  $("keys").hidden = !data.key;
+  $("keysnote").textContent = passkeys.length ? "A passkey or your passphrase. Use them only after you clicked a button here yourself." : "With your passphrase.";
+  $("addkey").hidden = !canPasskey;
+  $("passkeys").replaceChildren(...passkeys.map((p, i) => {
+    const button = el("button", { type: "button", textContent: "Remove" });
+    button.setAttribute("aria-label", `Remove passkey ${i + 1}`);
+    button.addEventListener("click", () => ask({ head: `Remove passkey ${i + 1}`, button: "Remove it", text: "It can no longer approve anything here. Your browser or device keeps its own copy until you delete it there.", work: (unlock) => call("/api/passkeys/remove", { ...unlock, remove: p.id }).then(() => {}) }));
+    return el("li", {}, `Passkey ${i + 1}, added ${new Date(p.added).toLocaleString()}`, button);
+  }));
+}
 $("keyform").addEventListener("submit", (event) => submit(event, async ({ passphrase, again }) => {
   if (passphrase !== again) throw new Error("The two do not match.");
   await call("/api/key", { passphrase });
@@ -178,7 +255,7 @@ async function load() {
   const names = { experience: "Experiences", capability: "Recurring problems", skill: "Skills found", knowledge: "Approved knowledge" };
   $("memory").replaceChildren(...Object.entries(names).flatMap(([key, name]) => [el("dt", { textContent: name }), el("dd", { textContent: data.memory[key] ?? 0 })]));
   const titles = Object.fromEntries(data.proposals.map((p) => [p.id, p.title]));
-  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note", "skill tested": "Skill tested" };
+  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note", "skill tested": "Skill tested", "passkey added": "Passkey added", "passkey removed": "Passkey removed", "passphrase changed": "Passphrase changed" };
   const activity = (a) => `${verbs[a.action] ?? a.action}${a.detail.proposal ? `: ${titles[a.detail.proposal] ?? a.detail.proposal}` : ""}`;
   $("audit").replaceChildren(...data.audit.slice(0, 6).map((a) => el("li", {}, activity(a), el("time", { dateTime: a.at, textContent: new Date(a.at).toLocaleString() }))));
   $("integrity").textContent = data.integrity.length ? "The record was altered" : data.key ? `Record intact. Key ${data.key.fingerprint}` : "Record intact. No owner key yet";
@@ -186,6 +263,7 @@ async function load() {
   $("alarm").hidden = !data.integrity.length;
   $("alarm").replaceChildren(el("h2", { textContent: "The record does not add up, so nothing in it is trusted" }), ...data.integrity.map((t) => el("p", { textContent: t })));
   $("setup").hidden = Boolean(data.key);
+  showKeys(data);
   $("main").removeAttribute("aria-busy");
 }
 load().catch((error) => { $("headline").textContent = "The record could not be read."; $("subline").textContent = error.message; });

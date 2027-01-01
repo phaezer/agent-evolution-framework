@@ -93,3 +93,8 @@ dialog p { margin-top: .5rem; }
   .row .strip { grid-column: 1 / -1; grid-row: 2; gap: 1px; }
   .body, .foot { grid-template-columns: minmax(0, 1fr); }
 }
+
+.keys ul { list-style: none; padding: 0; margin-bottom: 1rem; }
+.keys li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .625rem 0; border-bottom: 1px solid var(--line); }
+.actions { flex-wrap: wrap; }
+[hidden] { display: none !important; }

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import getpass
 import json
 import os
 import signal
+import socket
 import sys
 import tempfile
 from pathlib import Path
@@ -41,8 +43,15 @@ def _serve(service: Service, port: int) -> None:
 
     from aef.api.app import build
 
-    print(f"Open http://127.0.0.1:{port}", flush=True)
-    uvicorn.run(build(service, port), host="127.0.0.1", port=port, log_level="warning")
+    # Browsers may take localhost as either address. Holding both keeps another program from answering on the free one.
+    held = [socket.create_server(("127.0.0.1", port))]
+    try:
+        held.append(socket.create_server(("::1", port), family=socket.AF_INET6))
+    except OSError as error:
+        if error.errno not in (errno.EADDRNOTAVAIL, errno.EAFNOSUPPORT):  # This machine has no IPv6.
+            raise
+    print(f"Open http://localhost:{port}", flush=True)
+    uvicorn.Server(uvicorn.Config(build(service, port), log_level="warning")).run(sockets=held)
 
 
 def parser() -> argparse.ArgumentParser:
@@ -234,6 +243,11 @@ def main() -> None:
         code = 1
     except KeyboardInterrupt:
         code = 130
+    except OSError as error:
+        if error.errno != errno.EADDRINUSE:
+            raise
+        print(f"aef: port {args.port} is in use. Stop the other program, or choose another with --port.", file=sys.stderr)
+        code = 1
     except Exception as error:
         if type(error).__module__.startswith("psycopg"):
             print(f"aef: the database did not answer. Run `aef up`. ({str(error).splitlines()[0]})", file=sys.stderr)

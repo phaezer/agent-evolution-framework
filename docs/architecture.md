@@ -13,7 +13,7 @@ flowchart LR
   S <--> DB[(PostgreSQL<br>pgvector)]
   S <--> G[(Git record)]
   MCP[MCP server<br>read, note, propose] --> S
-  UI[Review page and terminal<br>decide with passphrase] --> S
+  UI[Review page and terminal<br>decide with passphrase or passkey] --> S
   Agent --> MCP
   Owner --> UI
 ```

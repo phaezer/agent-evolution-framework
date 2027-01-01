@@ -19,7 +19,7 @@ from aef import container
 from aef.adapters.registry import ADAPTERS, adapter
 from aef.core.evaluation.approaches import compare_approaches
 from aef.core.governance.decisions import GENESIS, IntegrityError, make_record, next_status, reconcile, replay
-from aef.core.governance.keys import OwnerKey, sign
+from aef.core.governance.keys import OwnerKey, Passkey, Unlock, sign
 from aef.core.memory.embed import embedder
 from aef.core.memory.hygiene import compare
 from aef.core.redact import redact
@@ -91,6 +91,24 @@ class Service:
         with self.connect() as conn:
             self._audit(conn, "owner", "key created", self.key.info())
         return self.key.info()
+
+    def add_passkey(self, unlock: Unlock, passkey: Passkey, prf_input: str) -> None:
+        with self.repository.lock():
+            self.key.add_passkey(unlock, passkey, prf_input)
+        with self.connect() as conn:
+            self._audit(conn, "owner", "passkey added", {"passkey": passkey.id})
+
+    def remove_passkey(self, unlock: Unlock, passkey_id: str) -> None:
+        with self.repository.lock():
+            self.key.remove_passkey(unlock, passkey_id)
+        with self.connect() as conn:
+            self._audit(conn, "owner", "passkey removed", {"passkey": passkey_id})
+
+    def set_passphrase(self, unlock: Unlock, new: str) -> None:
+        with self.repository.lock():
+            self.key.set_passphrase(unlock, new)
+        with self.connect() as conn:
+            self._audit(conn, "owner", "passphrase changed", {})
 
     # Database
 
@@ -619,9 +637,9 @@ class Service:
     # Only the owner
 
     @traced
-    def decide(self, proposal_id: str, action: str, passphrase: str, seen_hash: str, reason: str = "") -> dict[str, Any]:
+    def decide(self, proposal_id: str, action: str, unlock: Unlock, seen_hash: str, reason: str = "") -> dict[str, Any]:
         """Sign one decision over the exact text the owner saw. Approving an improvement allows work on it and installs nothing."""
-        private, db_password = self.key.unlock(passphrase)
+        private, db_password = self.key.unlock(unlock)
         reason = redact(reason.strip())[:500]
         # The database lock always comes before the file lock, here and in _file, so the two can never wait for each other.
         with self.connect(self.database.dsn("owner", db_password)) as conn, self._proposal_lock(conn), self.repository.lock():
@@ -724,4 +742,5 @@ class Service:
             "integrity": broken,
             "audit": audit,
             "key": self.key.info() if self.key.exists else None,
+            "passkeys": self.key.passkeys(),
         }

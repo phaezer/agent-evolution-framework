@@ -44,15 +44,22 @@
     <div><h2>In memory</h2><dl id="memory"></dl></div>
     <div><h2>Latest activity</h2><ol id="audit"></ol></div>
   </section>
+  <section id="keys" class="keys" aria-labelledby="keyshead" hidden>
+    <div class="sectionhead"><h2 id="keyshead">How you approve</h2><p id="keysnote"></p></div>
+    <ul id="passkeys"></ul>
+    <div class="actions"><button type="button" id="addkey">Add Touch ID or a security key</button><button type="button" id="newpass">Change passphrase</button></div>
+  </section>
 </main>
 <dialog id="sign" aria-labelledby="signhead">
   <form id="signform">
     <h2 id="signhead"></h2>
     <p id="signtext"></p>
-    <label>Reason (optional)<input name="reason" maxlength="500" autocomplete="off"></label>
-    <label>Your passphrase<input type="password" name="passphrase" required autocomplete="current-password"></label>
+    <label data-field="reason">Reason (optional)<input name="reason" maxlength="500" autocomplete="off"></label>
+    <label data-field="fresh">New passphrase, 10 or more characters<input type="password" name="fresh" minlength="10" autocomplete="new-password"></label>
+    <label data-field="again">The same again<input type="password" name="again" minlength="10" autocomplete="new-password"></label>
+    <label data-field="passphrase">Your passphrase<input type="password" name="passphrase" autocomplete="current-password"></label>
     <p class="formerror" role="alert"></p>
-    <div class="actions"><button class="primary" id="signbutton"></button><button type="button" id="cancel">Cancel</button></div>
+    <div class="actions"><button class="primary" id="signbutton"></button><button type="button" id="other"></button><button type="button" id="cancel">Cancel</button></div>
   </form>
 </dialog>
 <script type="module" src="/static/page.js"></script>

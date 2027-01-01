@@ -6,8 +6,8 @@
 |---|---|---|
 | 0 | Reflect, analyse, search, propose, store unreviewed notes | Automatic |
 | 1 | Sandboxed experiments | Automatic, in containers without network. See [skills](skills.md) |
-| 2 | Knowledge, merging and pruning memories, skills | Your passphrase |
-| 3 | Settings, tools, permissions, network | Your passphrase |
+| 2 | Knowledge, merging and pruning memories, skills | Your passphrase or passkey |
+| 3 | Settings, tools, permissions, network | Your passphrase or passkey |
 
 A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve. Approving an improvement allows work on it and installs nothing.
 
@@ -30,7 +30,7 @@ A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves ar
 | The agent uses its database login | It may not add decisions or change stored records |
 | The agent uses the administrator login | A forged or edited decision fails its signature |
 | A revocation is deleted from one copy | The other copy still counts |
-| A page in your browser posts a decision | Refused: other origin, and no passphrase |
+| A page in your browser posts a decision | Refused: other origin, and no passphrase or passkey |
 | Log text holds instructions | It never enters a prompt by itself. Search results call it untrusted |
 | A skill file is changed after approval | It is not loaded, and `aef verify` names it |
 | Secrets in logs | Removed by pattern before storage |
@@ -47,3 +47,17 @@ A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves ar
 ## Undo
 
 Revoke the decision. Earlier knowledge, settings or memories come back. Git keeps the whole history in `~/.aef/repository`.
+
+## Passkeys
+
+A passkey is Touch ID, a security key, or another authenticator your browser supports. It opens the same signing key as the passphrase, so earlier approvals stay valid.
+
+- **Adding one needs the passphrase**, or a passkey you already added. An agent has neither.
+- **How it opens the key.** The browser's PRF extension returns a secret that only that passkey can make, and only after a fingerprint, a PIN or a touch. The key is stored a second time, encrypted with that secret. Nothing in the file opens it alone.
+- **Where it works.** On the review page at `localhost`, in browsers and devices with PRF. Elsewhere, and in the terminal, use the passphrase.
+- **Lost passphrase.** With a working passkey, choose Change passphrase on the page.
+
+What it does not protect against:
+
+- A program running as you can show a fake page on `localhost` and ask for your fingerprint. Use the sensor only right after you clicked a button on the review page yourself. To make this harder, `aef ui` holds both local addresses and does not start when one is taken.
+- Removing a passkey or changing the passphrase does not change the signing key. An old copy of `owner.key.json` still opens with what opened it then.

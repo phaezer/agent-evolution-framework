@@ -98,10 +98,7 @@ class Skills:
     def list(self) -> list[dict[str, Any]]:
         """Skills made here, then skills the hosts already have."""
         trust = self._trust()
-        ours = [
-            {"name": n, "description": s["description"], "version": s["skill_version"], "status": "approved", "source": "aef"}
-            for n, s in active_versions(trust).items()
-        ]
+        ours = [{"name": n, "description": s["description"], "version": s["skill_version"], "status": "approved", "source": "aef"} for n, s in active_versions(trust).items()]
         drafts = [
             {"name": p["skill"], "description": p["description"], "version": p["skill_version"], "status": f"waiting for the owner ({p['action']})", "source": "aef", "proposal": p["id"]}
             for p in self.service.proposals("proposed")
@@ -234,10 +231,7 @@ class Skills:
         """Results for exactly this text, newest first. A changed draft starts again with none."""
         with self.service.connect() as conn:
             rows = conn.execute("SELECT id, record, created_at FROM trials WHERE content_hash = %s ORDER BY seq DESC LIMIT 10", [content_hash]).fetchall()
-        return [
-            {"id": r["id"], "at": r["created_at"].isoformat(timespec="seconds"), "intact": r["id"] == "T-" + digest(r["record"])[:16], **r["record"]}
-            for r in rows
-        ]
+        return [{"id": r["id"], "at": r["created_at"].isoformat(timespec="seconds"), "intact": r["id"] == "T-" + digest(r["record"])[:16], **r["record"]} for r in rows]
 
     # After approval
 
