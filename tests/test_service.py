@@ -226,3 +226,15 @@ def test_model_trouble_is_shown_to_the_owner_but_never_to_an_agent(make):
     service = make(broke)
     assert [p["signature"] for p in service.problems(recurring_only=True)] == ["model:credit"]
     assert service.recall("The model account has no credit or quota left") == ""
+
+
+def test_a_one_off_failure_gives_no_note(make):
+    service = make(one_off_history)
+    assert service.search("Task number 1", "experience")[0]["signatures"]  # It is in memory, and it matches the prompt.
+    assert service.recall("Task number 1") == ""
+
+
+def test_an_agent_note_cannot_trigger_a_reminder(service):
+    service.store_experience("Haiku about the sea", "write a haiku about the sea", evidence(service, "missing-command:pandoc"))
+    assert service.search("write a haiku about the sea")[0]["origin"] == "agent"
+    assert service.recall("write a haiku about the sea") == ""

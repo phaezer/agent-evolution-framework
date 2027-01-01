@@ -1,0 +1,51 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_security.py tests/test_service.py tests/test_mcp.py
+# defect: aef/service.py:625 edit: a stale or changed text can be approved
+# exit: 1
+# digest: e84c3e791d4ae90f
+FAIL  owner-only-decides. a planted defect made the check fail at aef/service.py:625: edit: a stale or changed text can be approved (exit 1)
+.......................F.....F............                               [100%]
+=================================== FAILURES ===================================
+_____________ test_page_refuses_other_sites_and_wrong_passphrases ______________
+
+service = <aef.service.Service object at 0x10d065b00>
+
+    def test_page_refuses_other_sites_and_wrong_passphrases(service):
+        client = TestClient(build(service, 8377), base_url=HOME)
+        item = find(service, "missing-command:pandoc")
+        url = f"/api/proposals/{item['id']}/decide"
+        body = {"action": "approve", "content_hash": item["content_hash"], "passphrase": PASSPHRASE}
+        assert client.post(url, json=body).status_code == 403
+        assert client.post(url, json=body, headers={"origin": "https://evil.example"}).status_code == 403
+        assert client.get("/api/overview", headers={"host": "evil.example"}).status_code == 400
+        mine = {"origin": HOME}
+        assert client.post(url, json=body | {"passphrase": "guess guess"}, headers=mine).status_code == 403
+>       assert client.post(url, json=body | {"content_hash": "0"}, headers=mine).status_code == 409
+E       AssertionError: assert 200 == 409
+E        +  where 200 = <Response [200 OK]>.status_code
+E        +    where <Response [200 OK]> = post('/api/proposals/P-c581f090/decide', json=({'action': 'approve', 'content_hash': '19ee4dc01ac02a47b7a6350007a6829621b553b28ec2846dd05470aba6552e3e', 'passphrase': 'demo passphrase'} | {'content_hash': '0'}), headers={'origin': 'http://127.0.0.1:8377'})
+E        +      where post = <starlette.testclient.TestClient object at 0x10d08b4d0>.post
+
+tests/test_security.py:146: AssertionError
+__________ test_new_evidence_makes_a_new_version_until_it_is_decided ___________
+
+service = <aef.service.Service object at 0x10d2aff50>
+tmp_path = PosixPath('<tmp>/pytest-of-eric/pytest-37/test_new_evidence_makes_a_new_0')
+
+    def test_new_evidence_makes_a_new_version_until_it_is_decided(service, tmp_path):
+        folder = next(tmp_path.glob("run0/sessions"))
+        pid = find(service, "missing-command:pandoc")["id"]
+        old_hash = service.proposal(pid)["content_hash"]
+        write_session(folder, "s13", "Another document", [fail("pandoc z.md", "zsh: command not found: pandoc", 127)], 13)
+        service.ingest()
+        assert [v["version"] for v in service.versions(pid)] == [1, 2]
+        assert service.versions(pid)[1]["changed"]["frequency"] == {"from": 4, "to": 5}
+>       with pytest.raises(ValueError, match="changed after you opened it"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_service.py:72: Failed
+=========================== short test summary info ============================
+FAILED tests/test_security.py::test_page_refuses_other_sites_and_wrong_passphrases
+FAILED tests/test_service.py::test_new_evidence_makes_a_new_version_until_it_is_decided
+2 failed, 40 passed in 40.16s

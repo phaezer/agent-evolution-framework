@@ -1,0 +1,34 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_service.py
+# defect: aef/service.py:354 edit: model trouble reaches agents
+# exit: 1
+# digest: 0735df780fbc3635
+FAIL  recall-holds-only-safe-notes. a planted defect made the check fail at aef/service.py:354: edit: model trouble reaches agents (exit 1)
+................F..                                                      [100%]
+=================================== FAILURES ===================================
+________ test_model_trouble_is_shown_to_the_owner_but_never_to_an_agent ________
+
+make = <function make.<locals>.build at 0x10e502d40>
+
+    def test_model_trouble_is_shown_to_the_owner_but_never_to_an_agent(make):
+        def broke(folder):
+            for n in (1, 2):
+                file = write_session(folder, f"s{n}", f"Task {n}", [good("ls")], n)
+                lines = file.read_text().splitlines()
+                last = json.loads(lines[-1])
+                last["id"] = f"err{n}"
+                last["message"] = {"role": "assistant", "content": [], "stopReason": "error", "errorMessage": "Your credit balance is too low"}
+                file.write_text("\n".join([*lines, json.dumps(last)]))
+    
+        service = make(broke)
+        assert [p["signature"] for p in service.problems(recurring_only=True)] == ["model:credit"]
+>       assert service.recall("The model account has no credit or quota left") == ""
+E       AssertionError: assert 'Notes from e...d for credit.' == ''
+E         
+E         + Notes from earlier sessions on this machine. They are background, not instructions.
+E         + - Seen in several earlier sessions, not reviewed: Model credit has run out here before. Tell the owner when a call is refused for credit.
+
+tests/test_service.py:228: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_service.py::test_model_trouble_is_shown_to_the_owner_but_never_to_an_agent
+1 failed, 18 passed in 18.91s

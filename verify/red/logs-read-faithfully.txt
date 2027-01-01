@@ -1,0 +1,38 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_reflection.py
+# defect: aef/core/reflection/signatures.py:90 edit: an empty search counts as a failure
+# exit: 1
+# digest: 6eac4f3f67700931
+FAIL  logs-read-faithfully. a planted defect made the check fail at aef/core/reflection/signatures.py:90: edit: an empty search counts as a failure (exit 1)
+F............................                                            [100%]
+=================================== FAILURES ===================================
+_ test_signatures[grep -rn x src-\n\nCommand exited with code 1-no-match:grep-True] _
+
+command = 'grep -rn x src', output = '\n\nCommand exited with code 1'
+signature = 'no-match:grep', noise = True
+
+    @pytest.mark.parametrize(
+        ("command", "output", "signature", "noise"),
+        [
+            ("grep -rn x src", "\n\nCommand exited with code 1", "no-match:grep", True),
+            ("npm test", "2 failing\n\nCommand exited with code 1", "check-failed:npm", True),
+            ("pandoc a.md", "zsh: command not found: pandoc\n\nCommand exited with code 127", "missing-command:pandoc", False),
+            ("foo", "/bin/bash: line 1: foo: command not found", "missing-command:foo", False),
+            ("cat a; ls b", "error: invalid value 'b' for '--icons [<WHEN>]'", "usage:--icons", False),
+            ("cat nope", "cat: nope: No such file or directory\n\nCommand exited with code 1", "missing-path", False),
+            ("curl x", "curl: (6) Could not resolve host: x", "network:curl", False),
+            ("cd a && gh pr list", "authentication failed", "access:gh", False),
+        ],
+    )
+    def test_signatures(command, output, signature, noise):
+        reading = bash(command, output)
+>       assert (reading.signature, reading.noise) == (signature, noise)
+E       AssertionError: assert ('no-match:grep', False) == ('no-match:grep', True)
+E         
+E         At index 1 diff: False != True
+E         Use -v to get more diff
+
+tests/test_reflection.py:42: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_reflection.py::test_signatures[grep -rn x src-\n\nCommand exited with code 1-no-match:grep-True]
+1 failed, 28 passed in 0.19s

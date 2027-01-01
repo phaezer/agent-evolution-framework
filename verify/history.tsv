@@ -15,3 +15,34 @@ ts	id	event	commit	hash	note	result
 2027-01-01T15:37:55Z	only-signed-decisions-count	run	42a4952	61c95b3845aa4428	exit 0, 0.8 s	holds
 2027-01-01T15:37:56Z	recurs-only-across-tasks	sync	42a4952	445a467253ab392f	Read the change: wording of model-credit only	holds
 2027-01-01T15:37:56Z	only-signed-decisions-count	sync	42a4952	61c95b3845aa4428	Read the change: wording of model-credit only	holds
+2027-01-01T15:40:21Z	owner-only-decides	add	a49cd1e	d619e8b7586609d8	Nothing gets approved without the owner's passphrase and the exact text shown, through the page, the agent login or a forged row	unchecked
+2027-01-01T15:40:21Z	recall-holds-only-safe-notes	add	a49cd1e	d776c3e46430a885	A note given to an agent is signed knowledge or fixed wording about a problem that recurs, never agent text or trouble with the model account	unchecked
+2027-01-01T15:40:21Z	logs-read-faithfully	add	a49cd1e	1d030adaa99d3ebe	Harmless exits and refusals by a person are not failures, and known secret formats are removed	unchecked
+2027-01-01T15:40:21Z	owner-only-decides	run	a49cd1e	d619e8b7586609d8	exit 0, 37.6 s	holds
+2027-01-01T15:44:25Z	owner-only-decides	mutate	a49cd1e	d619e8b7586609d8	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/owner-only-decides.txt	killed 4 of 4
+2027-01-01T15:44:25Z	recall-holds-only-safe-notes	run	a49cd1e	d776c3e46430a885	exit 0, 18.3 s	holds
+2027-01-01T15:46:02Z	recall-holds-only-safe-notes	mutate	a49cd1e	d776c3e46430a885	killed 1, survived 2, invalid 0. 3 planted. Report in verify/mutation/recall-holds-only-safe-notes.txt	killed 1 of 3
+2027-01-01T15:46:02Z	logs-read-faithfully	run	a49cd1e	1d030adaa99d3ebe	exit 0, 0.5 s	holds
+2027-01-01T15:46:06Z	logs-read-faithfully	mutate	a49cd1e	1d030adaa99d3ebe	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/logs-read-faithfully.txt	killed 3 of 3
+2027-01-01T15:47:04Z	waived-aef-api-static-page-js	waive	a49cd1e		Presentation only, no decision is made here. Checked by screenshots in .100x/shots/final	waived
+2027-01-01T15:47:05Z	waived-aef-cli-py	waive	a49cd1e		Passes arguments to the service, which holds the rules	waived
+2027-01-01T15:47:05Z	waived-aef-telemetry-py	waive	a49cd1e		Logs and traces only, checked by test_spans_are_recorded	waived
+2027-01-01T15:47:05Z	waived-aef-demo-py	waive	a49cd1e		Made-up data for the demo and tests	waived
+2027-01-01T15:47:05Z	waived-aef-main-py	waive	a49cd1e		Calls main and nothing else	waived
+2027-01-01T15:47:05Z	waived-extensions-pi-aef-ts	waive	a49cd1e		Passes text between Pi and the service, checked in the live run in docs/phase-1.md	waived
+2027-01-01T15:47:05Z	waived-aef-core-memory-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:06Z	waived-aef-core-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:06Z	waived-aef-core-governance-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:06Z	waived-aef-core-evaluation-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:06Z	waived-aef-core-reflection-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:06Z	waived-aef-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:06Z	waived-aef-mcp-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:07Z	waived-aef-mcp-self-evolution-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:07Z	waived-aef-adapters-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:47:07Z	waived-aef-api-init-py	waive	a49cd1e		Package marker without logic	waived
+2027-01-01T15:50:17Z	recall-holds-only-safe-notes	mutate	a49cd1e	d776c3e46430a885	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/recall-holds-only-safe-notes.txt	killed 3 of 3
+2027-01-01T15:50:17Z	recurs-only-across-tasks	run	a49cd1e	445a467253ab392f	exit 0, 0.8 s	holds
+2027-01-01T15:50:18Z	only-signed-decisions-count	run	a49cd1e	61c95b3845aa4428	exit 0, 0.7 s	holds
+2027-01-01T15:50:19Z	owner-only-decides	run	a49cd1e	d619e8b7586609d8	exit 0, 40.6 s	holds
+2027-01-01T15:50:59Z	recall-holds-only-safe-notes	run	a49cd1e	d776c3e46430a885	exit 0, 18.9 s	holds
+2027-01-01T15:51:18Z	logs-read-faithfully	run	a49cd1e	1d030adaa99d3ebe	exit 0, 0.3 s	holds
