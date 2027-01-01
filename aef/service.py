@@ -15,6 +15,7 @@ from pgvector.psycopg import register_vector
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from aef import container
 from aef.adapters.registry import ADAPTERS, adapter
 from aef.core.evaluation.approaches import compare_approaches
 from aef.core.governance.decisions import GENESIS, IntegrityError, make_record, next_status, reconcile, replay
@@ -68,10 +69,7 @@ class Service:
     def admin_dsn(self) -> str:
         if value := os.environ.get("AEF_ADMIN_DSN"):
             return value
-        file = self.home / "admin.env"
-        if not file.exists():
-            raise RuntimeError("No database administrator login found. Run `make up`.")
-        values = dict(line.split("=", 1) for line in file.read_text().split() if "=" in line)
+        values = container.read_login(self.home)
         return f"host=127.0.0.1 port={values.get('AEF_PORT', '5439')} user=postgres dbname=postgres password={values['POSTGRES_PASSWORD']}"
 
     @traced

@@ -1,8 +1,10 @@
 # Developing
 
 ```bash
-make up      # once, the tests use its database server
-make test    # each test makes and removes its own database
+mise trust       # once, allows mise.toml
+mise run up      # once, the tests use its database server
+mise run test    # each test makes and removes its own database
+mise run check   # lint and types
 ```
 
 | File | Checks |
@@ -20,7 +22,7 @@ To teach AEF a new failure, add a rule in `signatures.py`, its wording in `_ADVI
 | Variable | Meaning |
 |---|---|
 | `AEF_HOME` | Data folder, default `~/.aef` |
-| `AEF_PORT` | Database port at first `make up`, default 5439 |
+| `AEF_PORT` | Database port at first `aef up`, default 5439 |
 | `AEF_EMBEDDER=lexical` | No model, match shared words |
 | `AEF_LOG=INFO` | One JSON line per operation on stderr |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Send traces there. Nothing is sent without it |

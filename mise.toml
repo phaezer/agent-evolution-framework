@@ -1,0 +1,47 @@
+# Development tasks. `mise trust` once, then `mise run <task>`.
+min_version = "2025.1.0"
+
+[tools]
+python = "3.13"
+uv = "latest"
+
+[env]
+_.path = [".venv/bin"]
+
+[tasks.install]
+description = "Install AEF and its development tools into .venv"
+run = "uv sync --quiet"
+
+[tasks.up]
+description = "Start the database"
+depends = ["install"]
+run = "aef up"
+
+[tasks.down]
+description = "Stop the database, the data stays"
+depends = ["install"]
+run = "aef down"
+
+[tasks.ui]
+description = "Open the review page on your own sessions"
+depends = ["install"]
+run = "aef ui"
+
+[tasks.demo]
+description = "Try it on made-up sessions"
+depends = ["install"]
+run = "aef demo"
+
+[tasks.test]
+description = "Run the tests"
+depends = ["install"]
+run = "pytest -q"
+
+[tasks.check]
+description = "Lint and check types"
+depends = ["install"]
+run = ["uvx ruff check aef tests", "uvx pyright aef tests"]
+
+[tasks.build]
+description = "Build the wheel into dist/"
+run = "uv build --wheel"

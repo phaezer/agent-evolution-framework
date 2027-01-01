@@ -137,7 +137,7 @@ async function load() {
   const total = data.sessions.length;
   $("headline").replaceChildren(...(!total ? ["No sessions read yet."] : !data.failures ? ["No failures on record."] :
     [`${many(data.failures, "failure")} on record. `, el("em", { textContent: recurring.length ? `${many(recurring.length, "problem")} ${recurring.length === 1 ? "keeps" : "keep"} coming back.` : "Nothing keeps coming back." })]));
-  $("subline").textContent = !total ? "Run: uv run aef ingest. It reads your agent's session files and changes none of them." :
+  $("subline").textContent = !total ? "Run: aef ingest. It reads your agent's session files and changes none of them." :
     `Read from ${many(total, "session")} of your coding agents. ${once.length ? `${many(once.length, "other failure")} happened in one session only, so nothing is proposed for ${once.length === 1 ? "it" : "them"}.` : ""}`;
   const shown = data.sessions.slice(-SHOWN);
   $("chartnote").textContent = total ? `Each block is one session, oldest on the left.${total > SHOWN ? ` The latest ${SHOWN} of ${total} are drawn.` : ""}` : "";

@@ -20,4 +20,4 @@ To add a host: write the class, add it to `aef/adapters/registry.py`, and test i
 | Claude Code | `~/.claude/projects` | Used on real sessions, reading only |
 | Codex, CodeCompanion | | Not built: no logs on this machine to test against |
 
-Another host can also use the MCP server directly: `{"command": "uv", "args": ["run", "--project", "<this folder>", "aef", "mcp"]}`
+Another host can also use the MCP server directly: `{"command": "aef", "args": ["mcp"]}`

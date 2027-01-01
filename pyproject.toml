@@ -2,6 +2,7 @@
 name = "agent-evolution-framework"
 version = "0.1.0"
 description = "Evidence-based reflection, memory and governance for coding agents (Phase 1)"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
   "cryptography>=45",

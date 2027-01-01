@@ -38,7 +38,7 @@ A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves ar
 
 - Anything running as your user can delete `~/.aef`, and can read `admin.env`. Deleting is visible, not prevented.
 - Changing both copies of the chain together, by cutting decisions off the end, is not detected by the chain. The audit log shows a gap unless it is rebuilt too.
-- Until you make your key, another program could make one first. Do it right after `make up`. The page shows the key's fingerprint.
+- Until you make your key, another program could make one first. Do it right after `aef up`. The page shows the key's fingerprint.
 - A program that changes AEF's own code, or records your typing, can learn the passphrase. Full protection needs a separate user account.
 - An agent can write a false session file and read it in. The page compares proof with the session file, which shows that the file says so, not that it is true.
 

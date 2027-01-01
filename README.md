@@ -6,35 +6,39 @@ It reads Pi and Claude Code sessions. Nothing is installed, changed or approved 
 
 ## Start
 
-You need Docker, [uv](https://docs.astral.sh/uv/) and git, on macOS or Linux.
+You need Python 3.12 or newer, Docker and git, on macOS or Linux. In this folder:
 
 ```bash
-make up              # database on 127.0.0.1:5439, data in ~/.aef
-uv run aef key       # choose your passphrase, do this before anything else
-uv run aef ingest    # read your sessions, the files are never changed
-uv run aef ui        # http://127.0.0.1:8377
+pipx install .       # or `pip install .` inside a virtual environment
+aef up               # database on 127.0.0.1:5439, data in ~/.aef
+aef key              # choose your passphrase, do this before anything else
+aef ingest           # read your sessions, the files are never changed
+aef ui               # http://127.0.0.1:8377
 ```
+
+After the install this folder is no longer needed. AEF is not on PyPI, and the package named `aef` there is a different project.
 
 The first `ingest` downloads a small embedding model (about 90 MB) to `~/.cache/aef-models`. Set `AEF_EMBEDDER=lexical` to stay offline. Search then matches shared words, not meaning.
 
-To look around without your own data: `make demo`. It uses made-up sessions in a database of its own, which goes away when you stop it.
+To look around without your own data: `aef demo`. It uses made-up sessions in a database of its own, which goes away when you stop it.
 
 ## Connect Pi
 
 For one run:
 
 ```bash
-pi -e ./extensions/pi/aef.ts
+pi -e "$(aef extension)"
 ```
 
-For every run, and only if you decide to: `pi install ./extensions/pi`. The extension adds fitting notes before a task, reads the session after it, and connects the MCP server.
+For every run, and only if you decide to: `pi install "$(aef extension)"`. The extension adds fitting notes before a task, reads the session after it, and connects the MCP server.
 
-Any other MCP client can start the server with `uv run --project <this folder> aef mcp`.
+Any other MCP client can start the server with `aef mcp`.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
+| `aef up`, `aef down` | Start or stop the database. The data stays |
 | `aef ingest [--host pi] [--file F]` | Read sessions and file what recurs |
 | `aef problems` | What fails, recurring first |
 | `aef reflect pi:<session id>` | The full reflection on one session |

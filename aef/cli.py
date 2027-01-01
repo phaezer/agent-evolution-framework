@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from aef import telemetry
+from aef import container, telemetry
 from aef.adapters.registry import ADAPTERS
 from aef.core.governance.decisions import IntegrityError
 from aef.core.governance.keys import WrongPassphrase
@@ -48,7 +48,9 @@ def _serve(service: Service, port: int) -> None:
 def parser() -> argparse.ArgumentParser:
     main = argparse.ArgumentParser(prog="aef", description="Learn from what your coding agent really did.")
     sub = main.add_subparsers(dest="command", required=True)
-    sub.add_parser("init", help="set up the database and the git record")
+    sub.add_parser("up", help="start the database in Docker and set everything up")
+    sub.add_parser("down", help="stop the database, the data stays")
+    sub.add_parser("init", help="set up on a database server of your own (AEF_ADMIN_DSN)")
     sub.add_parser("key", help="make your owner key")
     ingest = sub.add_parser("ingest", help="read agent sessions and file what recurs")
     ingest.add_argument("--host", choices=list(ADAPTERS))
@@ -75,6 +77,7 @@ def parser() -> argparse.ArgumentParser:
     config.add_argument("change", nargs="?", help="name=value")
     sub.add_parser("verify", help="check that nothing was altered")
     sub.add_parser("mcp", help="run the MCP server on stdio")
+    sub.add_parser("extension", help="print where the Pi extension is")
     ui = sub.add_parser("ui", help="open the review page")
     ui.add_argument("--port", type=int, default=8377)
     demo = sub.add_parser("demo", help="try it on made-up sessions, apart from your own data")
@@ -84,9 +87,13 @@ def parser() -> argparse.ArgumentParser:
 
 def run(args: argparse.Namespace, service: Service) -> int:
     match args.command:
-        case "init":
+        case "down":
+            container.down(service.home)
+        case "up" | "init":
+            if args.command == "up":
+                container.up(service.home)
             service.setup()
-            print(f"Ready in {service.home}." + ("" if service.key.exists else " Next: run `uv run aef key` to make your owner key."))
+            print(f"Ready in {service.home}." + ("" if service.key.exists else " Next: run `aef key` to make your owner key."))
         case "key":
             _new_key(service)
         case "ingest":
@@ -139,6 +146,8 @@ def run(args: argparse.Namespace, service: Service) -> int:
             from aef.mcp.self_evolution.server import build
 
             build(service).run("stdio")
+        case "extension":
+            print(Path(__file__).parent / "extensions" / "pi")
         case "ui":
             _serve(service, args.port)
         case "demo":
@@ -168,7 +177,7 @@ def main() -> None:
         code = 130
     except Exception as error:
         if type(error).__module__.startswith("psycopg"):
-            print(f"aef: the database did not answer. Run `make up`. ({str(error).splitlines()[0]})", file=sys.stderr)
+            print(f"aef: the database did not answer. Run `aef up`. ({str(error).splitlines()[0]})", file=sys.stderr)
             code = 1
         else:
             raise

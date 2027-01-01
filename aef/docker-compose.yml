@@ -4,7 +4,7 @@ services:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make up}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run aef up}
     ports: ["127.0.0.1:${AEF_PORT:-5439}:5432"]
     volumes: ["data:/var/lib/postgresql/data"]
     healthcheck:

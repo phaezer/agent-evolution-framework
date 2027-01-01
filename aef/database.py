@@ -22,7 +22,7 @@ class Database:
     @property
     def settings(self) -> dict[str, Any]:
         if not self.file.exists():
-            raise RuntimeError(f"{self.file.parent} is not set up yet. Run `make up`.")
+            raise RuntimeError(f"{self.file.parent} is not set up yet. Run `aef up`.")
         return json.loads(self.file.read_text())
 
     def dsn(self, role: str, password: str) -> str:
