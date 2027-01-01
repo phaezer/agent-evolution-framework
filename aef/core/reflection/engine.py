@@ -274,7 +274,7 @@ def stats(session: Session) -> dict[str, Any]:
 
 
 def classify(signature: str, family: str, tasks: int, recovered: bool, min_tasks: int = MIN_TASKS) -> str:
-    """The five classes of plan section 4.2. One task alone can only be temporary or isolated."""
+    """The five classes of problem. One task alone can only be temporary or isolated."""
     if tasks < max(MIN_TASKS, min_tasks):
         return TEMPORARY if recovered or family == "environment" else ISOLATED
     if family == "missing-capability":
@@ -349,7 +349,7 @@ def reusable(session: Session) -> list[dict[str, Any]]:
 
 
 def reflect(session: Session, history: Iterable[Evidence] = (), min_tasks: int = MIN_TASKS) -> dict[str, Any]:
-    """The full record of plan section 4.2 for one session, judged against what is already known."""
+    """The full record for one session, judged against what is already known."""
     own = collect(session)
     mine = {e.signature for e in own if not e.noise}
     problems = [p for p in find_problems([*history, *own], min_tasks) if p["signature"] in mine]
@@ -384,7 +384,7 @@ def reflect(session: Session, history: Iterable[Evidence] = (), min_tasks: int =
 
 
 def draft(problem: dict[str, Any]) -> dict[str, Any]:
-    """A backlog entry with every field of plan section 11. Refuses anything that is not recurring."""
+    """A backlog entry with every field. Refuses anything that is not recurring."""
     if not problem["recurring"] or len(problem["tasks"]) < MIN_TASKS:
         raise ValueError("Not recurring: a proposal needs the same failure in at least two distinct tasks.")
     text = advice(problem["signature"])

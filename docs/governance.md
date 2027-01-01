@@ -11,7 +11,7 @@
 
 A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve. Approving an improvement allows work on it and installs nothing.
 
-`plan.md` section 9 lists `approve_improvement` and `reject_improvement` as MCP tools. They are left out on purpose: a tool an agent can call is not human approval.
+There are no MCP tools to approve or reject. They are left out on purpose: a tool an agent can call is not human approval.
 
 ## How a decision is made
 

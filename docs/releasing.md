@@ -22,11 +22,10 @@ A version on PyPI can never be replaced. If something is wrong, release a new on
 
 ## Set up once
 
-1. **License.** Add a `LICENSE` file and `license = "..."` in `pyproject.toml`.
-2. **Repositories.** `phaezer/agent-evolution-framework` for this code and a public `phaezer/homebrew-tap` with at least one commit. Another owner or name means changing the addresses in `pyproject.toml`, `README.md` and `packaging/formula.py`.
-3. **PyPI.** At <https://pypi.org/manage/account/publishing/> add a pending publisher: project `agent-evolution-framework`, owner `phaezer`, repository `agent-evolution-framework`, workflow `release.yml`, environment `pypi`. No token is stored anywhere.
-4. **Tap key.** Make a key pair with `ssh-keygen -t ed25519 -N "" -f tap-key`. The public half becomes a deploy key with write access on `homebrew-tap`. The private half becomes the secret `HOMEBREW_TAP_KEY` in the environment `homebrew` of this repository. Then delete both files. This key can change only the tap.
-5. **Environments.** Create `pypi` and `homebrew` in the repository settings and allow only tags `v*`. Add yourself as a required reviewer on `pypi` to confirm each release by hand.
+1. **Repositories.** `phaezer/agent-evolution-framework` for this code and a public `phaezer/homebrew-tap` with at least one commit. Another owner or name means changing the addresses in `pyproject.toml`, `README.md` and `packaging/formula.py`.
+2. **PyPI.** At <https://pypi.org/manage/account/publishing/> add a pending publisher: project `agent-evolution-framework`, owner `phaezer`, repository `agent-evolution-framework`, workflow `release.yml`, environment `pypi`. No token is stored anywhere.
+3. **Tap key.** Make a key pair with `ssh-keygen -t ed25519 -N "" -f tap-key`. The public half becomes a deploy key with write access on `homebrew-tap`. The private half becomes the secret `HOMEBREW_TAP_KEY` in the environment `homebrew` of this repository. Then delete both files. This key can change only the tap.
+4. **Environments.** Create `pypi` and `homebrew` in the repository settings and allow only tags `v*`. Add yourself as a required reviewer on `pypi` to confirm each release by hand.
 
 ## Good to know
 

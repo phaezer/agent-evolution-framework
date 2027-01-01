@@ -12,6 +12,7 @@ FORMULA = '''class AgentEvolutionFramework < Formula
   homepage "https://github.com/phaezer/agent-evolution-framework"
   url "{url}"
   sha256 "{sha256}"
+  license "MIT"
 
   depends_on "uv" => :build
   depends_on "python@3.13"
