@@ -13,7 +13,7 @@ pipx install .       # or `pip install .` inside a virtual environment
 aef up               # database on 127.0.0.1:5439
 aef key              # choose your passphrase, do this before anything else
 aef ingest           # read your sessions, the files are never changed
-aef ui               # http://localhost:8377
+aef ui up            # opens http://localhost:8377
 ```
 
 The database is in the Docker volume `aef_data`. Your key, the passwords and the history of decisions are in `~/.aef`. Back up both: one is no use without the other.
@@ -44,7 +44,8 @@ Any other MCP client can start the server with `aef mcp`.
 
 | Command | What it does |
 |---|---|
-| `aef up`, `aef down` | Start or stop the database. The data stays |
+| `aef up`, `aef down` | Start the database, or stop it and the review page. The data stays |
+| `aef ui up`, `aef ui down` | Start the review page in the background and open it, or stop it |
 | `aef ingest [--host pi] [--file F]` | Read sessions and file what recurs |
 | `aef problems` | What fails, recurring first |
 | `aef reflect pi:<session id>` | The full reflection on one session |

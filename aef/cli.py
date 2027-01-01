@@ -58,7 +58,7 @@ def parser() -> argparse.ArgumentParser:
     main = argparse.ArgumentParser(prog="aef", description="Learn from what your coding agent really did.")
     sub = main.add_subparsers(dest="command", required=True)
     sub.add_parser("up", help="start the database in Docker and set everything up")
-    sub.add_parser("down", help="stop the database, the data stays")
+    sub.add_parser("down", help="stop the review page and the database, the data stays")
     sub.add_parser("init", help="set up on a database server of your own (AEF_ADMIN_DSN)")
     sub.add_parser("key", help="make your owner key")
     ingest = sub.add_parser("ingest", help="read agent sessions and file what recurs")
@@ -137,9 +137,9 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("verify", help="check that nothing was altered")
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("extension", help="print where the Pi extension is")
-    ui = sub.add_parser("ui", help="open the review page")
-    ui.add_argument("--port", type=int, default=page.PORT)
-    ui.add_argument("--background", action="store_true", help=argparse.SUPPRESS)
+    ui = sub.add_parser("ui", help="start the review page in the background and open it, or stop it")
+    ui.add_argument("action", nargs="?", choices=["up", "down", "serve"], default="up", help="up (default): start and open. down: stop. serve: run in this terminal")
+    ui.add_argument("--port", type=int, help=f"default {page.PORT}")
     demo = sub.add_parser("demo", help="try it on made-up sessions, apart from your own data")
     demo.add_argument("--port", type=int, default=8378)
     return main
@@ -217,10 +217,30 @@ def _server(args: argparse.Namespace, service: Service) -> int:
     return 0
 
 
+def _ui(args: argparse.Namespace, service: Service) -> None:
+    current = page.port_of(service.home)
+    if args.action == "down":
+        print("The review page is stopped." if page.stop(service.home, args.port or current) else "The review page was not running.")
+        return
+    args.port = args.port or current
+    if args.action == "serve":
+        _serve(service, args.port)
+        return
+    with service.connect():
+        pass  # Says to run `aef up` here, instead of opening a page that cannot show anything.
+    # A page that already runs is replaced, so that it never serves older code.
+    for port in {current, args.port}:
+        page.stop(service.home, port)
+    page.start(service.home, args.port)
+    address = f"http://localhost:{args.port}"
+    print(f"The review page {'is open' if page.visit(address) else 'runs'} at {address}. Stop it with: aef ui down")
+
+
 def run(args: argparse.Namespace, service: Service) -> int:
     match args.command:
         case "down":
-            page.stop(service.home)
+            if page.stop(service.home, page.port_of(service.home)):
+                print("The review page is stopped.")
             container.down(service.home)
         case "up" | "init":
             if args.command == "up":
@@ -287,9 +307,7 @@ def run(args: argparse.Namespace, service: Service) -> int:
         case "extension":
             print(Path(__file__).parent / "extensions" / "pi")
         case "ui":
-            if not args.background and page.stop(service.home, args.port):
-                print("Replaced the review page that was already running.")
-            _serve(service, args.port)
+            _ui(args, service)
         case "demo":
             from aef.demo import PASSPHRASE, prepare
 

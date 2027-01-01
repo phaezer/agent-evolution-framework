@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import socket
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from aef import page
+from aef import cli, container, page
 from aef.mcp.self_evolution.server import build
 from aef.service import Service
 
@@ -76,3 +77,43 @@ def test_a_filed_proposal_is_shown_and_a_refused_one_is_not(service: Service) ->
     with pytest.raises(ToolError):
         asyncio.run(server.call_tool("propose_improvement", {"signature": "missing-command:nothing"}))
     assert len(shown) == 1
+
+
+def aef(service: Service, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, "-m", "aef", *args], env={**os.environ, "AEF_HOME": str(service.home)}, capture_output=True, text=True, check=False, timeout=60)
+
+
+def test_ui_up_returns_opens_the_page_and_ui_down_finds_it(service: Service, port: int, opened: Path) -> None:
+    try:
+        up = aef(service, "ui", "up", "--port", str(port))
+        assert up.returncode == 0 and "is open" in up.stdout, up.stderr
+        first = page.running(service.home, port)
+        assert first and opened.read_text().split() == [f"http://localhost:{port}"]
+        # The agent uses this page too, and a second `up` replaces it.
+        assert f":{port}/#P-1" in page.show(service.home, "P-1")
+        assert page.running(service.home, port) == first
+        assert aef(service, "ui", "up").returncode == 0
+        assert page.running(service.home, port) not in (None, first)
+        assert "is stopped" in aef(service, "ui", "down").stdout
+        assert page.running(service.home, port) is None
+    finally:
+        page.stop(service.home, port)
+    assert "was not running" in aef(service, "ui", "down", "--port", str(port)).stdout
+
+
+def test_down_stops_the_page_too(service: Service, port: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    stopped: list[Path] = []
+    monkeypatch.setattr(container, "down", stopped.append)
+    page.start(service.home, port)
+    try:
+        cli.run(cli.parser().parse_args(["down"]), service)
+        assert page.running(service.home, port) is None and stopped == [service.home]
+    finally:
+        page.stop(service.home, port)
+
+
+def test_ui_up_says_why_it_could_not_start(service: Service, opened: Path) -> None:
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        done = aef(service, "ui", "up", "--port", str(other.getsockname()[1]))
+    assert done.returncode == 1 and "in use" in done.stderr
+    assert not opened.exists()

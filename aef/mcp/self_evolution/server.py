@@ -71,7 +71,7 @@ def _explained[**P, R](function: Callable[P, R]) -> Callable[P, R]:
     return run
 
 
-def build(service: Service, show: Callable[[str], str] = lambda _: "The owner decides on the review page (aef ui).") -> MCPServer:
+def build(service: Service, show: Callable[[str], str] = lambda _: "The owner decides on the review page (aef ui up).") -> MCPServer:
     """`show` brings the owner to one proposal and returns what to tell the user."""
 
     def waiting(proposal: str, after: str = "") -> dict[str, Any]:

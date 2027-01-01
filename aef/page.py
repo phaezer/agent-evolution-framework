@@ -62,24 +62,53 @@ def browser() -> str | None:
     return shutil.which("xdg-open") if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") else None
 
 
-def show(home: Path, proposal: str, port: int = PORT) -> str:
-    """Open the page at one proposal, and start it first when needed. Returns what to tell the user. Never raises."""
-    address = f"http://localhost:{port}/#{proposal}"
-    by_hand = f"The owner decides at {address} (start it with: aef ui)."
+def port_of(home: Path) -> int:
+    """Where the page of this data folder runs now, or the usual port."""
+    try:
+        port = int((home / "page.port").read_text())
+    except (OSError, ValueError):
+        return PORT
+    return port if running(home, port) else PORT
+
+
+def start(home: Path, port: int) -> None:
+    """Run the page in the background, and return when it answers."""
+    log = home / "page.log"
+    with open(log, "w") as out:
+        started = subprocess.Popen([sys.executable, "-m", "aef", "ui", "serve", "--port", str(port)], stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True, env={**os.environ, "AEF_HOME": str(home)})
+    until = time.monotonic() + 20
+    while running(home, port) is None:
+        if started.poll() is not None:
+            raise RuntimeError(log.read_text().strip()[-500:].removeprefix("aef: ") or "The review page stopped as it started.")
+        if time.monotonic() > until:
+            started.terminate()
+            raise RuntimeError(f"The review page did not start in 20 seconds. See {log}.")
+        time.sleep(0.2)
+    (home / "page.port").write_text(str(port))
+
+
+def visit(address: str) -> bool:
+    """Open a link in the browser. False when there is no browser or it failed."""
     program = browser()
     if program is None:
+        return False
+    try:
+        # Nothing may reach stdout: it can carry the MCP connection.
+        return subprocess.run([program, address], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def show(home: Path, proposal: str, port: int | None = None) -> str:
+    """Open the page at one proposal, and start it first when needed. Returns what to tell the user. Never raises."""
+    port = port or port_of(home)
+    address = f"http://localhost:{port}/#{proposal}"
+    by_hand = f"The owner decides at {address} (start it with: aef ui up)."
+    if browser() is None:
         return by_hand
     try:
         if running(home, port) is None:
-            with open(home / "page.log", "w") as log:
-                started = subprocess.Popen([sys.executable, "-m", "aef", "ui", "--background", "--port", str(port)], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env={**os.environ, "AEF_HOME": str(home)})
-            until = time.monotonic() + 20
-            while running(home, port) is None:
-                if started.poll() is not None or time.monotonic() > until:
-                    return f"The review page could not be opened. Another program may use port {port}. {by_hand}"
-                time.sleep(0.2)
-        # Nothing may reach stdout: it carries the MCP connection.
-        done = subprocess.run([program, address], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        return by_hand
-    return f"The review page was opened for the owner at {address}." if done.returncode == 0 else by_hand
+            start(home, port)
+    except (OSError, RuntimeError) as error:
+        return f"The review page could not be opened. {error} {by_hand}"
+    return f"The review page was opened for the owner at {address}." if visit(address) else by_hand
