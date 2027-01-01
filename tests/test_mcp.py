@@ -7,8 +7,22 @@ import sys
 from mcp import Client, StdioServerParameters
 
 EXPECTED = {
-    "reflect_on_session", "identify_capability_gap", "evaluate_approach", "identify_reusable_knowledge", "review_past_failures", "propose_improvement", "create_improvement_proposal",
-    "list_improvement_proposals", "prioritize_improvements", "compare_improvement_versions", "search_experiences", "store_experience", "update_knowledge", "identify_contradictions", "consolidate_memories", "prune_memory",
+    "reflect_on_session",
+    "identify_capability_gap",
+    "evaluate_approach",
+    "identify_reusable_knowledge",
+    "review_past_failures",
+    "propose_improvement",
+    "create_improvement_proposal",
+    "list_improvement_proposals",
+    "prioritize_improvements",
+    "compare_improvement_versions",
+    "search_experiences",
+    "store_experience",
+    "update_knowledge",
+    "identify_contradictions",
+    "consolidate_memories",
+    "prune_memory",
 }
 
 

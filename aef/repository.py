@@ -25,8 +25,14 @@ class Repository:
 
     def git(self, *args: str, ok: tuple[int, ...] = (0,)) -> str:
         env = {
-            "PATH": os.environ.get("PATH", ""), "HOME": str(self.root), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_AUTHOR_NAME": "AEF", "GIT_AUTHOR_EMAIL": "aef@localhost", "GIT_COMMITTER_NAME": "AEF", "GIT_COMMITTER_EMAIL": "aef@localhost",
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(self.root),
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_AUTHOR_NAME": "AEF",
+            "GIT_AUTHOR_EMAIL": "aef@localhost",
+            "GIT_COMMITTER_NAME": "AEF",
+            "GIT_COMMITTER_EMAIL": "aef@localhost",
         }
         done = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args], cwd=self.root, env=env, capture_output=True, text=True, check=False)
         if done.returncode not in ok:

@@ -55,9 +55,7 @@ class ClaudeCodeAdapter:
                         events.append(Event("stopped", line))
                         continue
                     args = call.get("input") or {}
-                    events.append(
-                        Event("tool", line, text, call_id, str(call.get("name") or "unknown"), args if isinstance(args, dict) else {}, bool(block.get("is_error")))
-                    )
+                    events.append(Event("tool", line, text, call_id, str(call.get("name") or "unknown"), args if isinstance(args, dict) else {}, bool(block.get("is_error"))))
         if not session_id:
             return None
         return Session("claude-code", session_id, started, cwd, str(path), tuple(events))

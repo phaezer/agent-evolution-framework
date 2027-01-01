@@ -23,7 +23,9 @@ def test_every_history_of_three_tasks():
     for history in itertools.product(subsets, repeat=3):
         evidence = [
             Evidence(f"E-{task}-{signature}-{n}", f"pi:{task}", f"2026-01-0{task + 1}", "f", n, "bash", signature, family, noise, recovered, "", "")
-            for task, kinds in enumerate(history) for signature, family, noise in kinds for n, recovered in enumerate((True, False, True))
+            for task, kinds in enumerate(history)
+            for signature, family, noise in kinds
+            for n, recovered in enumerate((True, False, True))
         ]
         ids = {e.id for e in evidence}
         problems = {p["signature"]: p for p in engine.find_problems(evidence)}

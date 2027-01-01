@@ -26,8 +26,19 @@ def admin_connect(service, admin):
 @pytest.mark.parametrize(
     "statement",
     [
-        "INSERT INTO decisions VALUES (1, '{}', 'x', 'y')", "UPDATE decisions SET signature = ''", "DELETE FROM decisions", "UPDATE proposals SET content = '{}'", "DELETE FROM proposals",
-        "UPDATE memories SET body = 'x'", "DELETE FROM memories", "DELETE FROM evidence", "UPDATE evidence SET signature = 'x'", "UPDATE audit SET record = '{}'", "DELETE FROM audit", "TRUNCATE audit", "DROP TABLE decisions",
+        "INSERT INTO decisions VALUES (1, '{}', 'x', 'y')",
+        "UPDATE decisions SET signature = ''",
+        "DELETE FROM decisions",
+        "UPDATE proposals SET content = '{}'",
+        "DELETE FROM proposals",
+        "UPDATE memories SET body = 'x'",
+        "DELETE FROM memories",
+        "DELETE FROM evidence",
+        "UPDATE evidence SET signature = 'x'",
+        "UPDATE audit SET record = '{}'",
+        "DELETE FROM audit",
+        "TRUNCATE audit",
+        "DROP TABLE decisions",
     ],
 )
 def test_the_agent_login_cannot(service, statement):

@@ -243,10 +243,7 @@ def collect(session: Session) -> list[Evidence]:
     run = 1
     for index, event in enumerate(tools):
         previous = tools[index - 1] if index else None
-        repeat = (
-            previous is not None and previous.is_error and event.is_error and event.kind == "tool"
-            and (previous.tool, previous.args) == (event.tool, event.args)
-        )
+        repeat = previous is not None and previous.is_error and event.is_error and event.kind == "tool" and (previous.tool, previous.args) == (event.tool, event.args)
         run = run + 1 if repeat else 1
         if not event.is_error:
             continue
@@ -307,10 +304,17 @@ def find_problems(evidence: Iterable[Evidence], min_tasks: int = MIN_TASKS) -> l
         text = advice(signature)
         problems.append(
             {
-                "signature": signature, "title": text["title"], "class": label, "recurring": label in RECURRING,
-                "tasks": tasks, "occurrences": len(items), "recovered": sum(e.recovered for e in items),
-                "evidence": [e.id for e in items], "confidence": confidence(signature, len(tasks)),
-                "hypothesis": text["cause"], "lesson": text["lesson"],
+                "signature": signature,
+                "title": text["title"],
+                "class": label,
+                "recurring": label in RECURRING,
+                "tasks": tasks,
+                "occurrences": len(items),
+                "recovered": sum(e.recovered for e in items),
+                "evidence": [e.id for e in items],
+                "confidence": confidence(signature, len(tasks)),
+                "hypothesis": text["cause"],
+                "lesson": text["lesson"],
             }
         )
     return sorted(problems, key=lambda p: (-len(p["tasks"]), -p["occurrences"], p["signature"]))
@@ -330,7 +334,16 @@ def reusable(session: Session) -> list[dict[str, Any]]:
             continue
         for other in tools[index + 1 : index + 6]:
             if not other.is_error and _program(other) == _program(event) and other.args != event.args:
-                found.append({"signature": reading.signature, "failed": _command(event), "worked": _command(other), "evidence": [proof.id], "worked_at_line": other.line, "note": "The second call worked after the first failed. That it fixed the cause is a hypothesis."})
+                found.append(
+                    {
+                        "signature": reading.signature,
+                        "failed": _command(event),
+                        "worked": _command(other),
+                        "evidence": [proof.id],
+                        "worked_at_line": other.line,
+                        "note": "The second call worked after the first failed. That it fixed the cause is a hypothesis.",
+                    }
+                )
                 break
     return found
 
@@ -377,12 +390,25 @@ def draft(problem: dict[str, Any]) -> dict[str, Any]:
     text = advice(problem["signature"])
     frequency = len(problem["tasks"])
     return {
-        "kind": "improvement", "signature": problem["signature"], "title": text["title"], "class": problem["class"],
+        "kind": "improvement",
+        "signature": problem["signature"],
+        "title": text["title"],
+        "class": problem["class"],
         "problem": f"Seen in {frequency} separate sessions, {problem['occurrences']} times in total.",
-        "hypothesis": text["cause"], "solution": text["fix"], "benefit": text["benefit"], "lesson": text["lesson"], "type": text["type"],
-        "origin": problem["tasks"][0], "tasks": problem["tasks"], "evidence": problem["evidence"],
-        "frequency": frequency, "reusability": text["reuse"], "complexity": text["complexity"], "risk": text["risk"],
-        "confidence": problem["confidence"], "dependencies": [],
+        "hypothesis": text["cause"],
+        "solution": text["fix"],
+        "benefit": text["benefit"],
+        "lesson": text["lesson"],
+        "type": text["type"],
+        "origin": problem["tasks"][0],
+        "tasks": problem["tasks"],
+        "evidence": problem["evidence"],
+        "frequency": frequency,
+        "reusability": text["reuse"],
+        "complexity": text["complexity"],
+        "risk": text["risk"],
+        "confidence": problem["confidence"],
+        "dependencies": [],
         "approval_level": 3 if text["type"] in ("capability", "permissions", "environment") else 2,
         "author": "rules",
     }

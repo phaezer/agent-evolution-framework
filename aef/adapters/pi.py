@@ -52,8 +52,14 @@ class PiAdapter:
                 args = calls.get(call_id, {})
                 events.append(
                     Event(
-                        "tool", line, text_of(content), call_id, str(message.get("toolName") or "unknown"),
-                        args if isinstance(args, dict) else {}, bool(message.get("isError")), int(message.get("durationMs") or 0),
+                        "tool",
+                        line,
+                        text_of(content),
+                        call_id,
+                        str(message.get("toolName") or "unknown"),
+                        args if isinstance(args, dict) else {},
+                        bool(message.get("isError")),
+                        int(message.get("durationMs") or 0),
                     )
                 )
         if not header.get("id"):

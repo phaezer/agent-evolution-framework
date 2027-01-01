@@ -206,8 +206,7 @@ class Service:
 
     def _evidence(self, conn: psycopg.Connection[dict[str, Any]], ids: list[str] | None = None) -> list[Evidence]:
         rows = conn.execute(
-            "SELECT id, task_id, started_at, path, line, tool, signature, family, noise, recovered, excerpt, command FROM evidence "
-            "WHERE %(ids)s::text[] IS NULL OR id = ANY(%(ids)s) ORDER BY started_at, task_id, line, id",
+            "SELECT id, task_id, started_at, path, line, tool, signature, family, noise, recovered, excerpt, command FROM evidence WHERE %(ids)s::text[] IS NULL OR id = ANY(%(ids)s) ORDER BY started_at, task_id, line, id",
             {"ids": ids},
         )
         return [Evidence(**row) for row in rows]
@@ -242,10 +241,20 @@ class Service:
             signatures = sorted({e.signature for e in own})
             lessons = " ".join(dict.fromkeys(engine.advice(s)["lesson"] for s in signatures))
             title = redact(re.sub(r"\s+", " ", prompts[0]).strip())[:160]
-            items.append({
-                "key": f"session:{session.task_id}", "category": "experience", "origin": "rules", "host": session.host, "title": title, "match": title,
-                "body": f"{calls} tool calls, {len(own)} failures." + (f" {lessons}" if lessons else ""), "signatures": signatures, "evidence": [e.id for e in own], "confidence": 1.0,
-            })
+            items.append(
+                {
+                    "key": f"session:{session.task_id}",
+                    "category": "experience",
+                    "origin": "rules",
+                    "host": session.host,
+                    "title": title,
+                    "match": title,
+                    "body": f"{calls} tool calls, {len(own)} failures." + (f" {lessons}" if lessons else ""),
+                    "signatures": signatures,
+                    "evidence": [e.id for e in own],
+                    "confidence": 1.0,
+                }
+            )
         self._remember(conn, items)
 
     def _remember_problems(self, conn: psycopg.Connection[dict[str, Any]], problems: list[dict[str, Any]], history: list[Evidence]) -> None:
@@ -255,19 +264,44 @@ class Service:
             if not problem["recurring"]:
                 continue
             commands = " ".join(dict.fromkeys(by_id[e].command[:120] for e in problem["evidence"] if by_id[e].command))[:400]
-            items.append({
-                "key": f"problem:{problem['signature']}", "category": "capability", "origin": "rules", "host": "any", "title": problem["title"], "body": problem["lesson"],
-                "match": f"{problem['title']}. {problem['lesson']} {commands}", "signatures": [problem["signature"]], "evidence": problem["evidence"], "confidence": problem["confidence"],
-            })
+            items.append(
+                {
+                    "key": f"problem:{problem['signature']}",
+                    "category": "capability",
+                    "origin": "rules",
+                    "host": "any",
+                    "title": problem["title"],
+                    "body": problem["lesson"],
+                    "match": f"{problem['title']}. {problem['lesson']} {commands}",
+                    "signatures": [problem["signature"]],
+                    "evidence": problem["evidence"],
+                    "confidence": problem["confidence"],
+                }
+            )
         self._remember(conn, items)
 
     def _remember_skills(self, conn: psycopg.Connection[dict[str, Any]], host: str) -> None:
-        self._remember(conn, [
-            {"key": f"skill:{host}:{s['name']}", "category": "skill", "origin": "host", "host": host, "title": redact(s["name"]), "body": redact(s["description"]) or "No description.", "signatures": [], "evidence": [], "confidence": 1.0}
-            for s in adapter(host).skills()
-        ])
+        self._remember(
+            conn,
+            [
+                {
+                    "key": f"skill:{host}:{s['name']}",
+                    "category": "skill",
+                    "origin": "host",
+                    "host": host,
+                    "title": redact(s["name"]),
+                    "body": redact(s["description"]) or "No description.",
+                    "signatures": [],
+                    "evidence": [],
+                    "confidence": 1.0,
+                }
+                for s in adapter(host).skills()
+            ],
+        )
 
-    def _search(self, conn: psycopg.Connection[dict[str, Any]], trust: dict[str, dict[str, Any]], query: str, category: str | None, host: str | None, signature: str | None, limit: int, floor: float, origins: tuple[str, ...]) -> list[dict[str, Any]]:
+    def _search(
+        self, conn: psycopg.Connection[dict[str, Any]], trust: dict[str, dict[str, Any]], query: str, category: str | None, host: str | None, signature: str | None, limit: int, floor: float, origins: tuple[str, ...]
+    ) -> list[dict[str, Any]]:
         model = embedder()
         vector = model.embed([query[:4000]])[0]
         rows = conn.execute(
@@ -281,7 +315,11 @@ class Service:
         for row in rows:
             if row["id"] in hidden:
                 continue
-            item = {k: row[k] for k in ("id", "category", "origin", "host", "title", "body", "signatures", "evidence", "confidence")} | {"score": round(row["score"], 3), "trusted": False, "created_at": row["created_at"].isoformat(timespec="seconds")}
+            item = {k: row[k] for k in ("id", "category", "origin", "host", "title", "body", "signatures", "evidence", "confidence")} | {
+                "score": round(row["score"], 3),
+                "trusted": False,
+                "created_at": row["created_at"].isoformat(timespec="seconds"),
+            }
             if row["category"] == "knowledge":
                 signed = knowledge.get(row["key"].removeprefix("proposal:"))
                 if signed is None:
@@ -322,7 +360,17 @@ class Service:
     def store_experience(self, title: str, lesson: str, evidence: list[str], host: str = "any") -> dict[str, Any]:
         with self.connect() as conn:
             rows = self._cited(conn, evidence)
-            item = {"key": f"agent:{digest([title, lesson])[:16]}", "category": "experience", "origin": "agent", "host": host, "title": _line(title, 160, "The title"), "body": _line(lesson, 1000, "The lesson"), "signatures": sorted({e.signature for e in rows}), "evidence": sorted({e.id for e in rows}), "confidence": 0.3}
+            item = {
+                "key": f"agent:{digest([title, lesson])[:16]}",
+                "category": "experience",
+                "origin": "agent",
+                "host": host,
+                "title": _line(title, 160, "The title"),
+                "body": _line(lesson, 1000, "The lesson"),
+                "signatures": sorted({e.signature for e in rows}),
+                "evidence": sorted({e.id for e in rows}),
+                "confidence": 0.3,
+            }
             if self._remember(conn, [item]):
                 self._audit(conn, "agent", "experience stored", {"memory": item["id"]})
         return {"id": item["id"], "status": "Stored as an unreviewed note. It is found by search and never added to a prompt by itself."}
@@ -425,7 +473,9 @@ class Service:
         version = last["version"] + 1 if last else 1
         conn.execute("INSERT INTO proposals (id, version, content, content_hash) VALUES (%s, %s, %s, %s)", [pid, version, Jsonb(content), content_hash])
         if content["kind"] in ("knowledge", "consolidation"):
-            self._remember(conn, [{"key": f"proposal:{pid}", "category": "knowledge", "origin": "rules", "host": "any", "title": content["title"], "body": content["statement"], "signatures": [], "evidence": content["evidence"], "confidence": 1.0}])
+            self._remember(
+                conn, [{"key": f"proposal:{pid}", "category": "knowledge", "origin": "rules", "host": "any", "title": content["title"], "body": content["statement"], "signatures": [], "evidence": content["evidence"], "confidence": 1.0}]
+            )
         self._audit(conn, actor, "proposal filed", {"proposal": pid, "version": version, "content_hash": content_hash})
         with self.repository.lock():
             self.repository.propose(pid, version, content, content_hash)
@@ -448,12 +498,33 @@ class Service:
             tasks = sorted({e.task_id for e in rows})
             signature = rows[0].signature
             content = engine.advice(signature)
-            return self._file(conn, {
-                "kind": "improvement", "signature": signature, "title": _line(title, 120, "The title"), "class": engine.classify(signature, rows[0].family, len(tasks), False),
-                "problem": f"Seen in {len(tasks)} separate sessions, {len(rows)} times in total.", "hypothesis": content["cause"], "solution": _line(solution, 600, "The solution"), "benefit": _line(benefit, 300, "The benefit"),
-                "lesson": content["lesson"], "type": content["type"], "origin": tasks[0], "tasks": tasks, "evidence": sorted({e.id for e in rows}), "frequency": len(tasks), "reusability": content["reuse"],
-                "complexity": content["complexity"], "risk": content["risk"], "confidence": engine.confidence(signature, len(tasks)), "dependencies": [], "approval_level": 3, "author": "agent",
-            }, "agent")[0]
+            return self._file(
+                conn,
+                {
+                    "kind": "improvement",
+                    "signature": signature,
+                    "title": _line(title, 120, "The title"),
+                    "class": engine.classify(signature, rows[0].family, len(tasks), False),
+                    "problem": f"Seen in {len(tasks)} separate sessions, {len(rows)} times in total.",
+                    "hypothesis": content["cause"],
+                    "solution": _line(solution, 600, "The solution"),
+                    "benefit": _line(benefit, 300, "The benefit"),
+                    "lesson": content["lesson"],
+                    "type": content["type"],
+                    "origin": tasks[0],
+                    "tasks": tasks,
+                    "evidence": sorted({e.id for e in rows}),
+                    "frequency": len(tasks),
+                    "reusability": content["reuse"],
+                    "complexity": content["complexity"],
+                    "risk": content["risk"],
+                    "confidence": engine.confidence(signature, len(tasks)),
+                    "dependencies": [],
+                    "approval_level": 3,
+                    "author": "agent",
+                },
+                "agent",
+            )[0]
 
     def _propose_change(self, content: dict[str, Any], author: str) -> str:
         with self.connect() as conn:
@@ -486,7 +557,13 @@ class Service:
             content = decided["content"] if decided else row["content"]
             if not decided and content["kind"] == "improvement" and content["frequency"] < floor:
                 continue
-            item = {"id": row["id"], "version": decided["version"] if decided else row["version"], "status": decided["status"] if decided else "proposed", "content_hash": decided["content_hash"] if decided else row["content_hash"], **content}
+            item = {
+                "id": row["id"],
+                "version": decided["version"] if decided else row["version"],
+                "status": decided["status"] if decided else "proposed",
+                "content_hash": decided["content_hash"] if decided else row["content_hash"],
+                **content,
+            }
             item["priority"] = engine.priority(content) if content["kind"] == "improvement" else None
             if decided:
                 item["decided"] = {"at": decided["at"], "reason": decided["reason"]}
@@ -622,6 +699,15 @@ class Service:
             proposals, knowledge, config, problems = [], [], DEFAULT_CONFIG, engine.find_problems(evidence)
         counts["knowledge"] = len(knowledge)
         return {
-            "sessions": sessions, "failures": sum(not e.noise for e in evidence), "harmless": sum(e.noise for e in evidence), "problems": problems, "proposals": proposals, "knowledge": knowledge,
-            "memory": counts, "config": config, "integrity": broken, "audit": audit, "key": self.key.info() if self.key.exists else None,
+            "sessions": sessions,
+            "failures": sum(not e.noise for e in evidence),
+            "harmless": sum(e.noise for e in evidence),
+            "problems": problems,
+            "proposals": proposals,
+            "knowledge": knowledge,
+            "memory": counts,
+            "config": config,
+            "integrity": broken,
+            "audit": audit,
+            "key": self.key.info() if self.key.exists else None,
         }
