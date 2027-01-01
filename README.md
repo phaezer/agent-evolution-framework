@@ -6,10 +6,17 @@ It reads Pi and Claude Code sessions. Nothing is installed, changed or approved 
 
 ## Start
 
-You need Python 3.12 or newer, Docker and git, on macOS or Linux. In this folder:
+You need Docker and git, on macOS or Linux. Install AEF in one of these ways:
 
 ```bash
-pipx install .       # or `pip install .` inside a virtual environment
+brew install phaezer/tap/agent-evolution-framework
+pipx install agent-evolution-framework     # needs Python 3.12 or newer
+pipx install .                             # from this folder, needs Python 3.12 or newer
+```
+
+Then:
+
+```bash
 aef up               # database on 127.0.0.1:5439
 aef key              # choose your passphrase, do this before anything else
 aef ingest           # read your sessions, the files are never changed
@@ -24,7 +31,7 @@ Working over SSH? `aef tui` shows the same in the terminal: proposals with their
 
 When your agent files a proposal, the review page starts if needed and opens in your browser at that proposal. Turn this off with `AEF_BROWSER=` (empty), or name another program there. Over SSH nothing opens, and the agent tells you the command for the terminal view instead. `aef down` stops the page.
 
-After the install this folder is no longer needed. AEF is not on PyPI, and the package named `aef` there is a different project.
+The package named `aef` on PyPI is a different project.
 
 The first `ingest` downloads a small embedding model (about 90 MB) to `~/.cache/aef-models`. Set `AEF_EMBEDDER=lexical` to stay offline. Search then matches shared words, not meaning.
 
@@ -76,11 +83,11 @@ Any other MCP client can start the server with `aef mcp`.
 ## Good to know
 
 - Approving an idea allows work on it and installs nothing. Approving a skill puts its text to use in Pi sessions that have the extension.
-- An MCP server from outside needs your approval twice: to be downloaded and tried, and to be used. It runs in a container with only the permissions you signed. [docs/mcp-servers.md](docs/mcp-servers.md) has the limits.
+- An MCP server from outside needs your approval twice: to be downloaded and tried, and to be used. It runs in a container with only the permissions you signed. [docs/mcp-servers.md](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/mcp-servers.md) has the limits.
 - AEF sees failures the host recorded. A failed command hidden by `; true` or `|| echo` counts as a success.
 - Secrets are removed before anything is stored, by pattern. An unusual secret format can slip through, so treat `~/.aef` as private.
-- An agent running as your own user can delete or break this data. It cannot forge your approval, and `aef verify` shows changes. [docs/governance.md](docs/governance.md) lists the limits.
+- An agent running as your own user can delete or break this data. It cannot forge your approval, and `aef verify` shows changes. [docs/governance.md](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/governance.md) lists the limits.
 
 ## More
 
-[Skills](docs/skills.md) · [MCP servers](docs/mcp-servers.md) · [Phase 1 results](docs/phase-1.md) · [Phase 2 results](docs/phase-2.md) · [Phase 3 results](docs/phase-3.md) · [Experiments](docs/experiments.md) · [Phase 4 results](docs/phase-4.md) · [Methods](docs/methods.md) · [Phase 5 results](docs/phase-5.md) · [Architecture](docs/architecture.md) · [Reflection](docs/reflection.md) · [Memory and schema](docs/memory.md) · [Governance and security](docs/governance.md) · [MCP tools](docs/mcp-tools.md) · [Adapters](docs/adapters.md) · [Developing](docs/developing.md)
+[Skills](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/skills.md) · [MCP servers](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/mcp-servers.md) · [Phase 1 results](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/phase-1.md) · [Phase 2 results](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/phase-2.md) · [Phase 3 results](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/phase-3.md) · [Experiments](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/experiments.md) · [Phase 4 results](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/phase-4.md) · [Methods](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/methods.md) · [Phase 5 results](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/phase-5.md) · [Architecture](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/architecture.md) · [Reflection](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/reflection.md) · [Memory and schema](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/memory.md) · [Governance and security](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/governance.md) · [MCP tools](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/mcp-tools.md) · [Adapters](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/adapters.md) · [Developing](https://github.com/phaezer/agent-evolution-framework/blob/main/docs/developing.md)

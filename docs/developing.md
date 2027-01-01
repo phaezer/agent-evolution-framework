@@ -17,6 +17,8 @@ mise run check   # lint and types
 | `tests/test_experiments.py` | Benchmarks, judging, replay, the archive, promotion |
 | `tests/test_mcp.py` | Every tool, through a real stdio client |
 
+GitHub runs the same checks on every push. See [releasing](releasing.md).
+
 `AEF_OFFLINE=1` skips the one test that needs the embedding model.
 
 To teach AEF a new failure, add a rule in `signatures.py`, its wording in `_ADVICE` in `engine.py`, and a case in `test_signatures`. Keep log text out of the wording, because it can reach a prompt.

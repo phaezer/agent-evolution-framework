@@ -12,6 +12,7 @@ import signal
 import socket
 import sys
 import tempfile
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,7 @@ def _serve(service: Service, port: int) -> None:
 
 def parser() -> argparse.ArgumentParser:
     main = argparse.ArgumentParser(prog="aef", description="Learn from what your coding agent really did.")
+    main.add_argument("--version", action="version", version=f"aef {version('agent-evolution-framework')}")
     sub = main.add_subparsers(dest="command", required=True)
     sub.add_parser("up", help="start the database in Docker and set everything up")
     sub.add_parser("down", help="stop the review page and the database, the data stays")

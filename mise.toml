@@ -40,7 +40,7 @@ run = "pytest -q"
 [tasks.check]
 description = "Lint and check types"
 depends = ["install"]
-run = ["uvx ruff check aef tests", "uvx pyright aef tests"]
+run = ["ruff check aef tests", "pyright aef tests"]
 
 [tasks.build]
 description = "Build the wheel into dist/"
