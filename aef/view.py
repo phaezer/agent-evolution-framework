@@ -6,9 +6,11 @@ import json
 from datetime import datetime
 from typing import Any
 
+HOST_NAMES = {"pi": "Pi", "claude-code": "Claude Code", "opencode": "OpenCode"}
+
 WORDS = {
     "mcp-install": "This exact version may be downloaded, built and tried in a closed container. Your agent may correct the test calls if the server has no network, folders or secrets. It cannot use the server until you approve a second time.",
-    "mcp": "Your agent can use these tools, in Pi from your next message and in Claude Code from its next session, with exactly the permissions shown. Revoking stops them at the next call.",
+    "mcp": "Your agent can use these tools, in Pi from your next message and in Claude Code and OpenCode from their next session, with exactly the permissions shown. Revoking stops them at the next call.",
     "skill": "This exact text goes into use in your next session. Revoking brings back the version before it.",
     "benchmark": "New texts for this skill are judged by these tests from now on. Nothing your agent uses changes.",
     "improvement": "This allows work on the idea. Nothing is installed or changed.",
@@ -156,7 +158,7 @@ def results(report: dict[str, Any] | None) -> list[dict[str, Any]]:
         usual = [f"{m['median_seconds']:g} s" if m["median_seconds"] else "", f"{m['median_tokens']:,.0f} tokens" if m["median_tokens"] else "", f"${m['median_cost']:.2f}" if m["median_cost"] else ""]
         if any(usual):
             said.append("usually " + ", ".join(filter(None, usual)))
-        months.append([f"{m['month']}, {({'pi': 'Pi', 'claude-code': 'Claude Code'}).get(m['host'], m['host'])}, {many(m['sessions'], 'session')}", "; ".join(said) + "."])
+        months.append([f"{m['month']}, {HOST_NAMES.get(m['host'], m['host'])}, {many(m['sessions'], 'session')}", "; ".join(said) + "."])
     experiments = []
     for x in report["experiments"]:
         about = {"skill": f"the skill {x['subject']}", "method": f"the method {x['subject']}"}.get(x["kind"], "the settings")
@@ -305,7 +307,7 @@ def _server(p: dict[str, Any]) -> list[tuple[str, str | None]]:
     untried = ", without the network it asks for" if p["permissions"]["network"] and not p["tested_with_network"] else ""
     return [
         ("It may use", rights(p["permissions"])),
-        ("Where", ", ".join({"pi": "Pi", "claude-code": "Claude Code"}[h] for h in p["hosts"])),
+        ("Where", ", ".join(HOST_NAMES.get(h) or str(h) for h in p["hosts"])),
         ("Made by", "The agent. The code is shown here." if source["type"] == "custom" else f"{source['identifier']} {source['version']}"),
         ("Test result", f"{sum(r['passed'] for r in p['runs'])} of {many(len(p['runs']), 'test call')} passed in a container{untried}."),
         ("Test calls", "Changed by the agent after you allowed the download. Compare both versions shown here." if p.get("first_calls") else None),

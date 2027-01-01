@@ -20,7 +20,7 @@
 
 | Command | What it does |
 |---|---|
-| `aef ingest` | Read new sessions and file proposals for what recurs. `--host pi --file F` reads one file |
+| `aef ingest` | Read new sessions and file proposals for what recurs. `--host pi --file F` reads one file. Hosts: `pi`, `claude-code`, `opencode` |
 | `aef problems` | What fails, recurring first |
 | `aef reflect pi:<session id>` | Everything AEF found in one session |
 | `aef recall "<prompt>"` | The notes an agent would get for that prompt, or nothing |
@@ -66,7 +66,7 @@ See [MCP servers](mcp-servers.md).
 | `aef server secret <NAME>` | Store a secret that an approved server may get |
 | `aef server rollback <name> <version> --reason "..."` | Propose going back |
 | `aef server remove <name> --reason "..."` | Propose to stop using it |
-| `aef server sync` | Make Claude Code list exactly the approved servers |
+| `aef server sync` | Make Claude Code and OpenCode list exactly the approved servers |
 
 ## Experiments and methods
 

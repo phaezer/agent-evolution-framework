@@ -363,6 +363,21 @@ json.dump(d, open(f, "w"))
     assert json.loads(config.read_text())["mcpServers"] == {"aef-mine": mine, "aef-other": others}
 
 
+def test_opencode_lists_exactly_the_approved_servers(service: Service, offline: None, tmp_path: Path) -> None:
+    config = tmp_path / "opencode" / "opencode.json"  # OPENCODE_CONFIG_DIR points here in every test.
+    config.parent.mkdir()
+    others = {"type": "local", "command": ["x"], "environment": {"AEF_HOME": "/somewhere/else"}}
+    config.write_text(json.dumps({"mcp": {"aef-other": others}}))
+    own(service)
+    pid = service.servers.propose_registration("words", "It passed its tests", ["opencode"])
+    assert approve(service, pid)["hosts"] == []
+    there = json.loads(config.read_text())["mcp"]
+    assert set(there) == {"aef-other", "aef-words"}
+    assert there["aef-words"]["command"][1:] == ["-m", "aef", "server", "run", "words"] and there["aef-words"]["environment"] == {"AEF_HOME": str(service.home)}
+    service.decide(pid, "revoke", PASSPHRASE, service.proposal(pid)["content_hash"])
+    assert json.loads(config.read_text())["mcp"] == {"aef-other": others}
+
+
 def test_a_host_that_fails_does_not_undo_the_decision(service: Service, offline: None) -> None:
     own(service)
     done = approve(service, service.servers.propose_registration("words", "It passed its tests", ["claude-code"]))

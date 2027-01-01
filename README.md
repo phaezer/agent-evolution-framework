@@ -2,7 +2,7 @@
 
 AEF reads what your coding agent really did and finds the failures that keep coming back, each with the log lines that prove it. It proposes a fix only when the same failure shows up in two or more separate sessions, and only you can approve one.
 
-It reads Pi and Claude Code sessions. Nothing is installed, changed or approved for you, and your data stays on this machine.
+It reads Pi, Claude Code and OpenCode sessions. Nothing is installed, changed or approved for you, and your data stays on this machine.
 
 ## Start
 
@@ -27,7 +27,7 @@ The package named `aef` on PyPI is a different project.
 
 To look around without your own data, run `aef demo` after `aef up`.
 
-To connect Pi: `pi install "$(aef extension)"`. For Claude Code and other clients, see [Get started](https://phaezer.github.io/agent-evolution-framework/getting-started/#connect-your-agent).
+To connect Pi: `pi install "$(aef extension)"`. For Claude Code, OpenCode and other clients, see [Get started](https://phaezer.github.io/agent-evolution-framework/getting-started/#connect-your-agent).
 
 ## Good to know
 
