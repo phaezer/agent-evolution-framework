@@ -137,6 +137,8 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("verify", help="check that nothing was altered")
     sub.add_parser("mcp", help="run the MCP server on stdio")
     sub.add_parser("extension", help="print where the Pi extension is")
+    tui = sub.add_parser("tui", help="the review page in this terminal, for example over SSH")
+    tui.add_argument("proposal", nargs="?", help="open this proposal first")
     ui = sub.add_parser("ui", help="start the review page in the background and open it, or stop it")
     ui.add_argument("action", nargs="?", choices=["up", "down", "serve"], default="up", help="up (default): start and open. down: stop. serve: run in this terminal")
     ui.add_argument("--port", type=int, help=f"default {page.PORT}")
@@ -308,6 +310,14 @@ def run(args: argparse.Namespace, service: Service) -> int:
             print(Path(__file__).parent / "extensions" / "pi")
         case "ui":
             _ui(args, service)
+        case "tui":
+            if not (sys.stdin.isatty() and sys.stdout.isatty()):
+                raise ValueError("aef tui needs a terminal. Over SSH, connect with: ssh -t")
+            with service.connect():
+                pass  # Says to run `aef up` here, before the screen changes.
+            from aef.tui import Review
+
+            Review(service, args.proposal).run()
         case "demo":
             from aef.demo import PASSPHRASE, prepare
 

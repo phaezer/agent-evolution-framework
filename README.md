@@ -20,7 +20,9 @@ The database is in the Docker volume `aef_data`. Your key, the passwords and the
 
 On the review page you can add Touch ID (Mac) or a security key (Mac and Linux), so you do not type the passphrase each time. Keep the passphrase: the terminal commands need it, and it is your backup.
 
-When your agent files a proposal, the review page starts if needed and opens in your browser at that proposal. Turn this off with `AEF_BROWSER=` (empty), or name another program there. Over SSH nothing opens and the agent gives you the address instead. `aef down` stops the page.
+Working over SSH? `aef tui` shows the same in the terminal: proposals with their proof, problems, what is in use, and your key. Approve there with your passphrase. From your own computer, `ssh -t HOST aef tui` opens it directly. Passkeys need the browser: run `aef ui up` on the host, connect with `ssh -L 8377:localhost:8377 HOST`, and open `http://localhost:8377` on your computer.
+
+When your agent files a proposal, the review page starts if needed and opens in your browser at that proposal. Turn this off with `AEF_BROWSER=` (empty), or name another program there. Over SSH nothing opens, and the agent tells you the command for the terminal view instead. `aef down` stops the page.
 
 After the install this folder is no longer needed. AEF is not on PyPI, and the package named `aef` there is a different project.
 
@@ -45,6 +47,7 @@ Any other MCP client can start the server with `aef mcp`.
 | Command | What it does |
 |---|---|
 | `aef up`, `aef down` | Start the database, or stop it and the review page. The data stays |
+| `aef tui [id]` | The review page in the terminal, for example over SSH |
 | `aef ui up`, `aef ui down` | Start the review page in the background and open it, or stop it |
 | `aef ingest [--host pi] [--file F]` | Read sessions and file what recurs |
 | `aef problems` | What fails, recurring first |

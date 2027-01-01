@@ -103,7 +103,7 @@ def show(home: Path, proposal: str, port: int | None = None) -> str:
     """Open the page at one proposal, and start it first when needed. Returns what to tell the user. Never raises."""
     port = port or port_of(home)
     address = f"http://localhost:{port}/#{proposal}"
-    by_hand = f"The owner decides at {address} (start it with: aef ui up)."
+    by_hand = f"The owner decides in a terminal with: aef tui {proposal}, or at {address} (start it with: aef ui up)."
     if browser() is None:
         return by_hand
     try:

@@ -65,3 +65,7 @@ What it does not protect against:
 - A program running as you can show a fake page on `localhost` and ask for your fingerprint. Use the sensor only right after you clicked a button on the review page yourself. To make this harder, `aef ui` holds both local addresses and does not start when one is taken.
 - The page also opens by itself when the agent files a proposal. Opening it decides nothing: you still click and sign. A fingerprint prompt that appears before you clicked is not from this page, so cancel it.
 - Removing a passkey or changing the passphrase does not change the signing key. An old copy of `owner.key.json` still opens with what opened it then.
+
+## The terminal view
+
+`aef tui` signs through the same code as the page and the commands, and only with the passphrase. It shows the same words, from `aef/view.py`. Recorded text is untrusted, so control characters and invisible characters appear as their number, such as `<U+001B>`, and cannot steer your terminal. As on a fake page, a program running as you could imitate this view: type your passphrase only in one you started yourself.

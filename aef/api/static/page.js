@@ -1,11 +1,10 @@
-// Log text is untrusted, so everything is added as text. Nothing here builds HTML from strings.
+// The words come from aef/view.py, which the terminal view uses too. Log text is untrusted, so everything is added as text. Nothing here builds HTML from strings.
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.filter((child) => child !== null && child !== undefined));
   return node;
 };
-const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const day = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const SHOWN = 60;
 
@@ -16,156 +15,48 @@ async function call(path, body) {
   return data;
 }
 
-function row(problem, sessions, link) {
+function row(problem, sessions) {
   const hits = new Set(problem.tasks);
   const strip = el("span", { className: "strip" });
   strip.setAttribute("aria-hidden", "true");
   for (const session of sessions) strip.append(el("i", { className: hits.has(session.task_id) ? "hit" : "", title: `${session.host}, ${day(session.started_at)}` }));
-  const node = el(link ? "a" : "div", { className: `row ${problem.recurring ? "again" : "once"}` },
-    el("span", { className: "what", textContent: problem.title }), strip,
-    el("span", { className: "count", textContent: many(problem.tasks.length, "session") }));
-  if (link) {
-    node.href = `#${link}`;
-    node.addEventListener("click", () => { $(link).open = true; });
+  const node = el(problem.proposal ? "a" : "div", { className: `row ${problem.recurring ? "again" : "once"}` },
+    el("span", { className: "what", textContent: problem.title }), strip, el("span", { className: "count", textContent: problem.count }));
+  if (problem.proposal) {
+    node.href = `#${problem.proposal}`;
+    node.addEventListener("click", () => { $(problem.proposal).open = true; });
   }
   return node;
 }
 
-function trialText(trials) {
-  const t = trials[0];
-  if (!t) return "Not tested yet. You would be approving it on its text alone.";
-  if (!t.intact) return "The stored result was altered. Do not rely on it.";
-  const { result, before, after, not_counted: lost } = t.summary;
-  const words = { better: "Better than today", worse: "Worse than today", "no difference": "No difference from today", unfinished: "The test did not finish" }[result];
-  return `${words}. Passed ${after.passed} of ${many(after.runs, "run")} with it, ${before.passed} of ${before.runs} without this change.${lost ? ` ${many(lost, "run")} could not be counted.` : ""} Model: ${t.model}.`;
-}
-
-function facts(p) {
-  const list = el("dl", { className: "facts" });
-  const add = (name, value) => value && list.append(el("dt", { textContent: name }), el("dd", { textContent: value }));
-  if (p.kind === "improvement") {
-    add("What to do about it", p.solution);
-    add("Likely cause, not proven", p.hypothesis);
-    add("What you gain", p.benefit);
-    add("Kind of problem", p.class[0].toUpperCase() + p.class.slice(1));
-    add("Confidence", `${Math.round(p.confidence * 100)}%, from ${many(p.frequency, "separate session")}`);
-  } else if (p.kind === "skill") {
-    add("Why", p.reason);
-    add("When the agent uses it", p.description);
-    add("Needs", p.dependencies.join(", "));
-    add("Version", `${p.skill_version}`);
-    add("Test result", p.action === "deprecate" ? "" : trialText(p.trials));
-  } else if (p.kind === "mcp-install") {
-    const { evaluation: e, source: s } = p;
-    add("Why", p.reason);
-    add("What it is", `${s.identifier} ${s.version}, from ${{ pypi: "PyPI", npm: "npm" }[s.registry]}`);
-    add("Fixed checks say", { avoid: "Avoid it", "look closely": "Look closely", "no concerns found": "No concerns found. That is not proof that it is safe." }[e.advice] + (e.concerns.length ? `: ${e.concerns.join(", ")}.` : ""));
-    add("Released", e.released);
-    add("License", e.license);
-    add("Source", e.repository.url && `${e.repository.url}${e.repository.stars === undefined ? "" : `, ${many(e.repository.stars, "star")}, last change ${day(e.repository.last_change)}`}`);
-    add("In the test it may use", rights(p));
-    add("What else was considered", p.alternatives);
-    add("Recorded need", p.evidence.length ? "" : "No recorded failure shows a need for it");
-  } else if (p.kind === "mcp") {
-    add("Why", p.reason);
-    if (p.action !== "remove") {
-      add("It may use", rights(p));
-      add("Where", p.hosts.map((h) => ({ pi: "Pi", "claude-code": "Claude Code" })[h]).join(", "));
-      add("Made by", p.source.type === "custom" ? "The agent. The code is on this page." : `${p.source.identifier} ${p.source.version}`);
-      add("Test result", `${p.runs.filter((r) => r.passed).length} of ${many(p.runs.length, "test call")} passed in a container${p.permissions.network && !p.tested_with_network ? ", without the network it asks for" : ""}.`);
-      add("Test calls", p.first_calls && "Changed by the agent after you allowed the download. Compare both versions on this page.");
-      add("Known security holes", p.vulnerabilities.length ? `${p.vulnerabilities.length} in its ${p.packages.length} packages: ${p.vulnerabilities.slice(0, 5).map((v) => `${v.package} ${v.version} (${v.id})`).join(", ")}` : `None known in its ${many(p.packages.length, "package")}`);
-      add("Warning", p.warnings.join(" "));
-      add("Its own code", p.inspection.map((i) => `${i.what} (${i.times}×, first in ${i.first})`).join(", "));
-      add("What else was considered", p.alternatives);
-    }
-    add("Version", `${p.server_version}`);
-  } else {
-    add("Statement", p.statement);
-    add("Reason", p.reason);
-    add("Replaces", p.replaces);
-    add("New settings", p.config && Object.entries(p.config).map(([k, v]) => `${k} = ${v}`).join(", "));
-  }
-  add("Written by", { agent: "The agent, in its own words", rules: "Fixed rules, no model", owner: "You", cli: "Someone at the command line" }[p.author]);
-  add("Your decision", p.decided && `${p.status[0].toUpperCase() + p.status.slice(1)} on ${day(p.decided.at)}${p.decided.reason ? `. ${p.decided.reason}` : ""}`);
-  return list;
-}
-
-function rights({ permissions: { network, folders, secrets } }) {
-  return [network ? "The internet, and through it your local network and programs on this machine" : "No network",
-    ...folders.map((f) => `${f.write ? "Read and change" : "Read"} ${f.path}`), folders.length ? null : "no folders of yours",
-    secrets.length ? `the secrets ${secrets.join(", ")}` : "no secrets"].filter(Boolean).join("; ") + ".";
-}
-
-function proof(p) {
-  const box = el("div", { className: "proof" });
-  if (p.kind === "skill") {
-    if (p.difference) box.append(el("h4", { textContent: "What changes" }), el("figure", {}, el("pre", { textContent: p.difference })));
-    box.append(el("h4", { textContent: "The exact text you sign" }), el("figure", {}, el("pre", { className: "whole", textContent: p.text })));
-    box.append(el("h4", { textContent: many(p.tests.length, "test") }), ...p.tests.map((t) => el("figure", {}, el("pre", { textContent: `${t.name}\n\n${t.prompt}` }), el("pre", { className: "cmd", textContent: t.check }))));
-  }
-  const pre = (textContent, className = "") => el("figure", {}, el("pre", { textContent, className }));
-  if (p.kind === "mcp" && p.action !== "remove") {
-    if (p.difference) box.append(el("h4", { textContent: "What changes" }), pre(p.difference, "whole"));
-    box.append(el("h4", { textContent: `${many(p.tools.length, "tool")} the agent gets` }), ...p.tools.map((t) => {
-      const { name, description, _meta, ...rest } = t;
-      return pre(`${name}\n\n${description ?? ""}\n\n${JSON.stringify(rest, null, 2)}`, "whole");
-    }));
-    box.append(el("h4", { textContent: "Test calls" }), ...p.runs.map((r) => el("figure", {}, el("pre", { className: "cmd", textContent: `${r.tool} ${JSON.stringify(r.arguments)}` }), el("pre", { textContent: r.answer }), el("figcaption", { textContent: `${r.passed ? "Passed" : "Failed"}: the answer must contain “${r.expect}”.` }))));
-    if (p.first_calls) box.append(el("h4", { textContent: "The test calls you allowed first" }), ...p.first_calls.map((c) => pre(`${c.tool} ${JSON.stringify(c.arguments)}\nmust contain: ${c.expect}`, "cmd")));
-    if (p.source.type === "custom") box.append(el("h4", { textContent: "The exact code you sign" }), pre(p.source.code, "whole"));
-    box.append(el("h4", { textContent: "How it starts" }), pre([...p.command, ...p.arguments].join(" "), "cmd"), pre(`Image ${p.image}`));
-  }
-  if (p.kind === "mcp-install") {
-    box.append(el("h4", { textContent: "What the test will call" }), ...p.calls.map((c) => pre(`${c.tool} ${JSON.stringify(c.arguments)}`, "cmd")));
-    if (p.arguments.length) box.append(el("h4", { textContent: "Start arguments" }), pre(p.arguments.join(" "), "cmd"));
-    if (p.evaluation.dependencies.length) box.append(el("h4", { textContent: "It brings along" }), pre(p.evaluation.dependencies.join(", ")));
-  }
-  if (p.proof.length) box.append(el("h4", { textContent: p.evidence.length > p.proof.length ? `Proof: the latest ${p.proof.length} of ${p.evidence.length}` : `Proof: ${many(p.proof.length, "recorded failure")}` }));
-  for (const e of p.proof) {
-    const good = e.source === "matches the session file";
-    box.append(el("figure", {},
-      e.command ? el("pre", { className: "cmd", textContent: e.command }) : null,
-      el("pre", { textContent: e.excerpt || "(no output)" }),
-      el("figcaption", {}, `${day(e.started_at)}, ${e.path.split("/").at(-1)} line ${e.line}. `, el("span", { className: good ? "" : "mismatch", textContent: `${good ? "Checked: it" : "Warning: this"} ${e.source}.` }))));
-  }
-  for (const m of p.remembered) box.append(el("figure", {}, el("pre", { textContent: `${m.id}\n${m.title}\n${m.body}` })));
-  return box;
-}
+const facts = (view) => el("dl", { className: "facts" }, ...view.facts.flatMap(([name, value]) => [el("dt", { textContent: name }), el("dd", { textContent: value })]));
+const proof = (view) => el("div", { className: "proof" }, ...view.proof.map((part) => part.head ? el("h4", { textContent: part.head }) : el("figure", {},
+  ...part.texts.map(([className, textContent]) => el("pre", { className, textContent })),
+  part.note ? el("figcaption", {}, part.note, part.check ? el("span", { className: part.good ? "" : "mismatch", textContent: part.check }) : null) : null)));
 
 function card(p, hasKey) {
   const body = el("div", { className: "body" });
   const node = el("details", { className: "card", id: p.id },
-    el("summary", {}, el("h3", { textContent: p.title }), el("span", { className: "state", textContent: p.status === "proposed" ? "Waiting" : p.status[0].toUpperCase() + p.status.slice(1) }),
-      el("span", { className: "short", textContent: p.problem ?? p.statement ?? p.reason ?? "" })), body);
+    el("summary", {}, el("h3", { textContent: p.title }), el("span", { className: "state", textContent: p.state }),
+      el("span", { className: "short", textContent: p.short })), body);
   node.addEventListener("toggle", async () => {
     if (!node.open || body.childElementCount) return;
     try {
       const full = await call(`/api/proposals/${p.id}`);
-      const left = el("div", {}, facts(full));
-      const actions = { proposed: ["approve", "reject"], approved: ["revoke"] }[full.status] ?? [];
+      const left = el("div", {}, facts(full.view));
+      const { actions } = full.view;
       if (actions.length) left.append(el("div", { className: "actions" }, ...actions.map((action) => {
-        const button = el("button", { textContent: action[0].toUpperCase() + action.slice(1), className: action === "approve" ? "primary" : "", disabled: !hasKey });
+        const button = el("button", { textContent: action.label, className: action.action === "approve" ? "primary" : "", disabled: !hasKey });
         button.addEventListener("click", () => sign(full, action));
         return button;
       })));
       if (actions.length && !hasKey) left.append(el("p", { className: "nothing", textContent: "Make your owner key first, at the top of this page." }));
-      body.replaceChildren(left, proof(full));
+      body.replaceChildren(left, proof(full.view));
     } catch (error) { body.replaceChildren(el("p", { className: "formerror", textContent: error.message })); }
   });
   return node;
 }
 
-const WORDS = {
-  "mcp-install": "This exact version may be downloaded, built and tried in a closed container. Your agent may correct the test calls if the server has no network, folders or secrets. It cannot use the server until you approve a second time.",
-  mcp: "Your agent can use these tools, in Pi from your next message and in Claude Code from its next session, with exactly the permissions shown. Revoking stops them at the next call.",
-  skill: "This exact text goes into use in your next session. Revoking brings back the version before it.",
-  improvement: "This allows work on the idea. Nothing is installed or changed.",
-  knowledge: "From now on the agent is told this as approved knowledge.",
-  consolidation: "This statement stands in for the memories listed. Revoking brings them back.",
-  prune: "These memories are no longer used. Revoking brings them back.",
-  configuration: "These settings take effect right away.",
-};
 const hex = (buffer) => [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 const bytes = (text) => Uint8Array.from(text.match(/../g), (pair) => parseInt(pair, 16));
 const fromId = (id) => Uint8Array.from(atob(id.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
@@ -248,11 +139,9 @@ $("other").addEventListener("click", () => {
   method();
   if (!pending.passkey) $("signform").elements.passphrase.focus();
 });
-function sign(proposal, action) {
-  const label = action[0].toUpperCase() + action.slice(1);
+function sign(proposal, { action, label, head, text }) {
   ask({
-    head: `${label}: ${proposal.title}`, button: `${label} and sign`, fields: ["reason"],
-    text: action === "approve" ? (proposal.action === "remove" ? "The agent stops using this server at its next call. Revoking brings it back." : proposal.action === "deprecate" ? "The agent stops using this skill. Revoking brings it back." : WORDS[proposal.kind]) : action === "reject" ? "It is not proposed again. This cannot be undone." : "The approval ends and its effect is undone. This cannot be undone.",
+    head, text, button: `${label} and sign`, fields: ["reason"],
     work: async (unlock, { reason }) => {
       const done = await call(`/api/proposals/${proposal.id}/decide`, { ...unlock, action, reason, content_hash: proposal.content_hash });
       return () => {
@@ -304,39 +193,23 @@ $("keyform").addEventListener("submit", (event) => submit(event, async ({ passph
 
 async function load() {
   const data = await call("/api/overview");
-  const recurring = data.problems.filter((p) => p.recurring);
-  const once = data.problems.filter((p) => !p.recurring);
-  const total = data.sessions.length;
-  $("headline").replaceChildren(...(!total ? ["No sessions read yet."] : !data.failures ? ["No failures on record."] :
-    [`${many(data.failures, "failure")} on record. `, el("em", { textContent: recurring.length ? `${many(recurring.length, "problem")} ${recurring.length === 1 ? "keeps" : "keep"} coming back.` : "Nothing keeps coming back." })]));
-  $("subline").textContent = !total ? "Run: aef ingest. It reads your agent's session files and changes none of them." :
-    `Read from ${many(total, "session")} of your coding agents. ${once.length ? `${many(once.length, "other failure")} happened in one session only, so nothing is proposed for ${once.length === 1 ? "it" : "them"}.` : ""}`;
+  const { view } = data;
+  $("headline").replaceChildren(view.headline[0], ...(view.headline[1] ? [el("em", { textContent: view.headline[1] })] : []));
+  $("subline").textContent = view.subline;
   const shown = data.sessions.slice(-SHOWN);
-  $("chartnote").textContent = total ? `Each block is one session, oldest on the left.${total > SHOWN ? ` The latest ${SHOWN} of ${total} are drawn.` : ""}` : "";
-  const byProblem = new Map(data.proposals.filter((p) => p.author === "rules").map((p) => [p.signature, p.id]));
-  $("rows").replaceChildren(...recurring.map((p) => row(p, shown, byProblem.get(p.signature))),
+  $("chartnote").textContent = view.chartnote;
+  const once = view.rows.filter((p) => !p.recurring);
+  $("rows").replaceChildren(...view.rows.filter((p) => p.recurring).map((p) => row(p, shown)),
     ...(once.length ? [el("p", { className: "divider", textContent: "Seen in one session only" }), ...once.map((p) => row(p, shown))] : []));
-  const waiting = data.proposals.filter((p) => p.status === "proposed");
-  const decided = data.proposals.filter((p) => p.status !== "proposed");
+  const waiting = view.proposals.filter((p) => p.state === "Waiting");
+  const decided = view.proposals.filter((p) => p.state !== "Waiting");
   $("waiting").replaceChildren(...(waiting.length ? waiting.map((p) => card(p, data.key)) : [el("p", { className: "nothing", textContent: "Nothing is waiting. A proposal appears when the same failure shows up in two separate sessions." })]));
   $("decidedwrap").hidden = !decided.length;
   $("decided").replaceChildren(...decided.map((p) => card(p, data.key)));
-  $("skills").replaceChildren(...(data.skills.length ? data.skills.map((s) => {
-    const { before, after, failure } = s.performance;
-    return el("li", {}, `${s.name}, version ${s.version}`, failure.length ? el("small", { textContent: `The failure behind it: in ${before.with_the_failure} of ${many(before.sessions, "session")} before, ${after.sessions ? `${after.with_the_failure} of ${after.sessions} since` : "no sessions since"}.` }) : null);
-  }) : [el("li", { textContent: "None yet. Only skills you approve appear here." })]));
-  $("servers").replaceChildren(...(data.servers.length ? data.servers.map((s) => {
-    const { calls, failed, median_ms: ms } = s.performance;
-    return el("li", {}, `${s.name}, version ${s.version}`, el("small", { textContent: s.missing_secrets.length ? `Needs a secret first. Run: aef server secret ${s.missing_secrets[0]}` : calls ? `${many(calls, "call")}, ${failed} failed, usually ${ms} ms.` : "Not used yet." }));
-  }) : [el("li", { textContent: "None yet. Only servers you approve appear here." })]));
-  $("knowledge").replaceChildren(...(data.knowledge.length ? data.knowledge.map((k) => el("li", { textContent: k.statement })) : [el("li", { textContent: "None yet. Only facts you approve appear here." })]));
-  const names = { experience: "Experiences", capability: "Recurring problems", skill: "Skills found", knowledge: "Approved knowledge" };
-  $("memory").replaceChildren(...Object.entries(names).flatMap(([key, name]) => [el("dt", { textContent: name }), el("dd", { textContent: data.memory[key] ?? 0 })]));
-  const titles = Object.fromEntries(data.proposals.map((p) => [p.id, p.title]));
-  const verbs = { approve: "You approved", reject: "You rejected", revoke: "You revoked", "proposal filed": "Proposed", "sessions read": "Sessions read", "key created": "You made your owner key", "experience stored": "The agent stored a note", "skill tested": "Skill tested", "servers searched": "Searched for a server", "server tested": "Server tested", "test calls corrected": "The agent corrected test calls", "passkey added": "Passkey added", "passkey removed": "Passkey removed", "passphrase changed": "Passphrase changed" };
-  const activity = (a) => `${verbs[a.action] ?? a.action}${a.detail.proposal ? `: ${titles[a.detail.proposal] ?? a.detail.proposal}` : a.detail.server ? `: ${a.detail.server}` : a.detail.query ? `: ${a.detail.query}` : ""}`;
-  $("audit").replaceChildren(...data.audit.slice(0, 6).map((a) => el("li", {}, activity(a), el("time", { dateTime: a.at, textContent: new Date(a.at).toLocaleString() }))));
-  $("integrity").textContent = data.integrity.length ? "The record was altered" : data.key ? `Record intact. Key ${data.key.fingerprint}` : "Record intact. No owner key yet";
+  for (const name of ["skills", "servers", "knowledge"]) $(name).replaceChildren(...view[name].map(([text, more]) => el("li", {}, text, more ? el("small", { textContent: more }) : null)));
+  $("memory").replaceChildren(...view.memory.flatMap(([name, count]) => [el("dt", { textContent: name }), el("dd", { textContent: count })]));
+  $("audit").replaceChildren(...view.activity.slice(0, 6).map(([text, at]) => el("li", {}, text, el("time", { dateTime: at, textContent: new Date(at).toLocaleString() }))));
+  $("integrity").textContent = view.integrity;
   $("integrity").className = `integrity${data.integrity.length ? " bad" : ""}`;
   $("alarm").hidden = !data.integrity.length;
   $("alarm").replaceChildren(el("h2", { textContent: "The record does not add up, so nothing in it is trusted" }), ...data.integrity.map((t) => el("p", { textContent: t })));

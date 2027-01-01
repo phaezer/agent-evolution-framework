@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from aef import view
 from aef.core.governance.decisions import LEVELS, IntegrityError
 from aef.core.governance.keys import Passkey, Unlock, WrongPassphrase
 from aef.page import identity
@@ -102,11 +103,13 @@ def build(service: Service, port: int) -> FastAPI:
 
     @app.get("/api/overview")
     def overview() -> dict[str, Any]:
-        return service.overview() | {"levels": LEVELS}
+        data = service.overview()
+        return data | {"levels": LEVELS, "view": view.overview(data)}
 
     @app.get("/api/proposals/{proposal_id}")
     def proposal(proposal_id: str) -> dict[str, Any]:
-        return service.proposal(proposal_id)
+        found = service.proposal(proposal_id)
+        return found | {"view": view.card(found)}
 
     @app.post("/api/proposals/{proposal_id}/decide")
     def decide(proposal_id: str, body: Decision) -> dict[str, Any]:
