@@ -153,6 +153,10 @@ Then start a new session in that agent. Several agents fit in one command: `aef 
 
 **Update** with `brew upgrade agent-evolution-framework` or `pipx upgrade agent-evolution-framework`. Then run `aef up` to update the database, and `aef ui up` to restart the page. If you use `/aef`, run the same `aef slash add` again to refresh it.
 
+!!! note "Homebrew, version 0.1.1 or older"
+
+    These versions gave other programs a path that Homebrew deletes at the next upgrade. After updating, run `pi install "$(aef extension)"` once more, and remove the old entry from `pi list` with `pi remove <old path>`. If you approved MCP servers for Claude Code, OpenCode or Copilot, delete their `aef-<name>` entries there and run `aef server sync`, which writes them again.
+
 **Remove:**
 
 1. Revoke the MCP servers you approved, so that Claude Code, OpenCode and Copilot no longer list them.

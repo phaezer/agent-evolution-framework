@@ -1,38 +1,57 @@
-"""What a pip install must carry, and how the database container is started."""
+"""Paths kept in other programs' settings must outlive a Homebrew upgrade."""
 
-import subprocess
-import sys
+from __future__ import annotations
+
 from pathlib import Path
 
 import pytest
 
-from aef import container
+from aef import cli, install, slash
+from aef.adapters.registry import ADAPTERS
+from aef.service import Service
+
+NAME = "agent-evolution-framework"
 
 
-def test_files_outside_python_are_in_the_package():
-    shown = subprocess.run([sys.executable, "-m", "aef", "extension"], capture_output=True, text=True, check=True).stdout.strip()
-    assert (Path(shown) / "aef.ts").exists() and (Path(shown) / "package.json").exists()
-    assert container.COMPOSE.exists()
+def brewed(root: Path, version: str) -> Path:
+    """Install a version the way Homebrew does, in place of the one before. Returns its Python, by its own path."""
+    python = root / "Cellar" / NAME / version / "libexec/bin/python"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    link = root / "opt" / NAME
+    link.parent.mkdir(exist_ok=True)
+    link.unlink(missing_ok=True)
+    link.symlink_to(root / "Cellar" / NAME / version)
+    return python
 
 
-def test_up_keeps_an_existing_login(tmp_path, monkeypatch):
-    calls = []
-    monkeypatch.setattr(container, "_docker", lambda *args, **more: calls.append((args, more)) or args[0] != "volume")
-    container.up(tmp_path)
-    first = container.read_login(tmp_path)
-    assert (tmp_path / "admin.env").stat().st_mode & 0o077 == 0
-    container.up(tmp_path)
-    assert container.read_login(tmp_path) == first == calls[-1][1]["login"]
+def test_a_homebrew_path_outlives_an_upgrade(tmp_path: Path) -> None:
+    old = brewed(tmp_path, "0.1.1")
+    kept = install.lasting(old)
+    brewed(tmp_path, "0.1.2")
+    old.unlink()
+    assert kept.exists() and "0.1.1" not in str(kept)
 
 
-def test_up_does_not_make_a_second_password_for_old_data(tmp_path, monkeypatch):
-    monkeypatch.setattr(container, "_docker", lambda *args, **more: True)
-    with pytest.raises(RuntimeError, match="aef_data volume exists"):
-        container.up(tmp_path)
-    assert not (tmp_path / "admin.env").exists()
+def test_other_paths_stay_as_they_are(tmp_path: Path) -> None:
+    unlinked = tmp_path / "Cellar" / NAME / "0.1.1" / "bin" / "aef"
+    for path in (Path("/home/me/.venv/bin/python"), unlinked, tmp_path / "Cellar", tmp_path / "Cellar" / NAME):
+        assert install.lasting(path) == path
 
 
-def test_missing_docker_is_said_plainly(tmp_path, monkeypatch):
-    monkeypatch.setenv("PATH", "")
-    with pytest.raises(RuntimeError, match="Docker was not found"):
-        container.up(tmp_path)
+def test_everything_that_is_kept_elsewhere_uses_it(service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr("aef.install.sys.executable", str(brewed(tmp_path / "brew", "0.1.1")))
+    (tmp_path / "brew/Cellar" / NAME / "0.1.1/libexec/extensions/pi").mkdir(parents=True)
+    monkeypatch.setattr(cli, "__file__", str(tmp_path / "brew/Cellar" / NAME / "0.1.1/libexec/cli.py"))
+    monkeypatch.setattr("aef.slash.shutil.which", lambda _: None)
+
+    cli.run(cli.parser().parse_args(["extension"]), service)
+    assert f"/opt/{NAME}/libexec/extensions/pi" in capsys.readouterr().out
+    assert f"/opt/{NAME}/libexec/bin/aef" in slash.add("claude-code").read_text()
+
+    given: list[list[str]] = []
+    monkeypatch.setattr(service.servers, "names", lambda host: {"words": 1} if host == "claude-code" else {})
+    monkeypatch.setattr(ADAPTERS["claude-code"], "registered_servers", lambda *_: set())
+    monkeypatch.setattr(ADAPTERS["claude-code"], "add_server", lambda _self, _name, command, _env: given.append(command))
+    assert service.servers.sync() == []
+    assert given[0][0] == str(tmp_path / "brew/opt" / NAME / "libexec/bin/python")

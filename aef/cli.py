@@ -16,7 +16,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from aef import container, page, slash, telemetry, view
+from aef import container, install, page, slash, telemetry, view
 from aef.adapters.registry import ADAPTERS
 from aef.core.governance.decisions import IntegrityError
 from aef.core.governance.keys import WrongPassphrase
@@ -435,7 +435,7 @@ def run(args: argparse.Namespace, service: Service) -> int:
 
             build(service, lambda proposal: page.show(service.home, proposal)).run("stdio")
         case "extension":
-            print(Path(__file__).parent / "extensions" / "pi")
+            print(install.lasting(Path(__file__).parent / "extensions" / "pi"))
         case "slash":
             for host in args.hosts:
                 if args.action == "add":

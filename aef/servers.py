@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO, cast
 
 from psycopg.types.json import Jsonb
 
-from aef import acquire, workshop
+from aef import acquire, install, workshop
 from aef.adapters.registry import ADAPTERS, adapter
 from aef.core.mcp.rules import HOSTS, active_servers, check_calls, check_name, check_permissions, check_source, harmless, hidden, next_version
 from aef.core.redact import redact
@@ -426,7 +426,7 @@ class Servers:
                 for entry in there - set(wanted):
                     adapter(host).remove_server(entry)
                 for entry in set(wanted) - there:
-                    adapter(host).add_server(entry, [sys.executable, "-m", "aef", "server", "run", wanted[entry]], {"AEF_HOME": str(self.service.home)})
+                    adapter(host).add_server(entry, [install.python(), "-m", "aef", "server", "run", wanted[entry]], {"AEF_HOME": str(self.service.home)})
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
                 problems.append(f"{host}: {error}")
         return problems

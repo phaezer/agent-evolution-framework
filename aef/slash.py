@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import shutil
-import sys
 from pathlib import Path
 
+from aef import install
 from aef.adapters.registry import adapter
 
 SOURCE = Path(__file__).parent / "extensions" / "slash" / "SKILL.md"
@@ -25,7 +25,7 @@ def add(host: str) -> Path:
     """Write or refresh the command. Returns the file."""
     place, text = _place(host), SOURCE.read_text(encoding="utf-8")
     if shutil.which("aef") is None:  # Installed in a virtual environment only: name the program in full.
-        program = Path(sys.executable).with_name("aef")
+        program = Path(install.python()).with_name("aef")
         text = text.replace("Run it with the `aef` command line program:", f"Run it with the `aef` command line program. It is not on PATH, so write `{program}` wherever `aef` stands below:")
     place.parent.mkdir(parents=True, exist_ok=True)
     place.write_text(text, encoding="utf-8")
