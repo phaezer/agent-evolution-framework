@@ -126,6 +126,24 @@ MCP servers you approve for Copilot Chat are added to the same global file as `a
 
 Start the server with the command `aef` and the argument `mcp`.
 
+## Type `/aef` in your agent
+
+`/aef ingest` in your agent runs `aef ingest`. Every other command works the same way, and you can ask in plain words: `/aef what keeps failing?`
+
+| Agent | Turn it on |
+|---|---|
+| Pi | Nothing to do. The extension brings it |
+| Claude Code | `aef slash add claude-code` |
+| OpenCode | `aef slash add opencode` |
+| GitHub Copilot Chat | `aef slash add github-copilot-chat` |
+
+Then start a new session in that agent. Several agents fit in one command: `aef slash add claude-code opencode`.
+
+- **Pi** runs the command itself, without a model, and shows what it printed. Plain words go to the model.
+- **The others** let the model run it. They may ask for your permission first, as for any command.
+- **Approving stays with you.** `/aef approve` does not approve: AEF takes your passphrase only in a real terminal or on the review page. Never type it into a chat.
+- **Your own files are safe.** If you already have an `aef` skill or command, AEF leaves it alone and says so.
+
 ## Back up, update, remove
 
 **Back up** both of these together. One is no use without the other.
@@ -133,13 +151,14 @@ Start the server with the command `aef` and the argument `mcp`.
 - The Docker volume `aef_data`, which holds the database.
 - The folder `~/.aef`, which holds your key, the passwords and the history of decisions.
 
-**Update** with `brew upgrade agent-evolution-framework` or `pipx upgrade agent-evolution-framework`. Then run `aef up` to update the database, and `aef ui up` to restart the page.
+**Update** with `brew upgrade agent-evolution-framework` or `pipx upgrade agent-evolution-framework`. Then run `aef up` to update the database, and `aef ui up` to restart the page. If you use `/aef`, run the same `aef slash add` again to refresh it.
 
 **Remove:**
 
 1. Revoke the MCP servers you approved, so that Claude Code, OpenCode and Copilot no longer list them.
 2. If you connected an agent, take AEF out of it: `pi remove "$(aef extension)"`, `claude mcp remove --scope user aef`, or the `aef` entry in `opencode.json` or Copilot's `mcp-config.json`.
-3. Run `aef down`.
-4. Uninstall with `brew uninstall agent-evolution-framework` or `pipx uninstall agent-evolution-framework`.
+3. If you added `/aef`: `aef slash remove` with the same agents.
+4. Run `aef down`.
+5. Uninstall with `brew uninstall agent-evolution-framework` or `pipx uninstall agent-evolution-framework`.
 
 Your data is still there after that. To delete it for good, remove the volume with `docker volume rm aef_data` and delete the folder `~/.aef`.

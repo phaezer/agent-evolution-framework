@@ -193,6 +193,9 @@ class GitHubCopilotChatAdapter:
         copilot_home = Path(os.environ.get("COPILOT_HOME") or "~/.copilot").expanduser()
         return read_skills(copilot_home / "skills")
 
+    def slash_file(self) -> Path | None:
+        return _config_file().parent / "skills" / "aef" / "SKILL.md"
+
     def run_task(self, container: str, prompt: str, skills: Path | None, model: str) -> dict[str, Any]:
         raise ValueError("Skills are tested with Pi. GitHub Copilot Chat has no way yet to run its tools in the test container.")
 

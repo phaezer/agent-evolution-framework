@@ -27,6 +27,10 @@ class RuntimeAdapter(Protocol):
         """Skills installed for this host, as name, description and path."""
         ...
 
+    def slash_file(self) -> Path | None:
+        """Where this host looks for the text behind `/aef`. None when it gets the command in another way."""
+        ...
+
     def run_task(self, container: str, prompt: str, skills: Path | None, model: str) -> dict[str, Any]:
         """Do one task with every tool call inside the container. Returns finished, skill_read, cost and note."""
         ...

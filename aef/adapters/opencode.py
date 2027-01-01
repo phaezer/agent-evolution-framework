@@ -183,6 +183,9 @@ class OpenCodeAdapter:
     def skills(self) -> list[dict[str, str]]:
         return read_skills(_config_dir() / "skills", Path("~/.claude/skills").expanduser(), Path("~/.agents/skills").expanduser())
 
+    def slash_file(self) -> Path | None:
+        return _config_dir() / "commands" / "aef.md"
+
     def run_task(self, container: str, prompt: str, skills: Path | None, model: str) -> dict[str, Any]:
         raise ValueError("Skills are tested with Pi. OpenCode has no way yet to run its tools in the test container.")
 
