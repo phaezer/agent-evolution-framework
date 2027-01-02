@@ -94,12 +94,11 @@ function choose(ctx: ExtensionCommandContext, title: string, body: [string, stri
 async function todo(pi: ExtensionAPI, ctx: ExtensionCommandContext, only?: string) {
   const done = await pi.exec(program, ["todo", "--json"], { timeout: 30000 });
   if (done.code !== 0) return ctx.ui.notify(done.stderr.trim() || "AEF could not read what you approved.", "error");
-  const { agent, owner }: { agent: Todo[]; owner: number } = JSON.parse(done.stdout);
-  const yours = owner ? ` ${owner} approved ${owner === 1 ? "idea needs" : "ideas need"} you, not the agent: see /aef ui up.` : "";
-  if (!agent.length) return ctx.ui.notify(`No approved change waits for this agent.${yours}`, "info");
+  const agent: Todo[] = JSON.parse(done.stdout);
+  if (!agent.length) return ctx.ui.notify("No approved change waits for this agent.", "info");
   if (only && !agent.some((item) => item.id === only)) return ctx.ui.notify(`${only} has no message for an agent. /aef todo lists what has one.`, "warning");
   for (;;) {
-    const id = only ?? (await choose(ctx, `Approved, and waiting for an agent.${yours}`, [], "", agent.map((item) => ({ value: item.id, label: `${item.label}: ${item.title}`, description: item.filed.length ? `${item.id}, a fix was filed` : item.id }))));
+    const id = only ?? (await choose(ctx, "Approved, and waiting for an agent", [], "", agent.map((item) => ({ value: item.id, label: `${item.label}: ${item.title}`, description: item.filed.length ? `${item.id}, a fix was filed` : item.id }))));
     const item = agent.find((one) => one.id === id);
     if (!item) return;
     const body: [string, string][] = [

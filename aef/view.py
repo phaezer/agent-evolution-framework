@@ -7,6 +7,8 @@ import unicodedata
 from datetime import datetime
 from typing import Any
 
+from aef.core.reflection import engine
+
 HOST_NAMES = {"pi": "Pi", "claude-code": "Claude Code", "opencode": "OpenCode", "github-copilot-chat": "GitHub Copilot Chat"}
 
 WORDS = {
@@ -84,13 +86,13 @@ def _lower(text: str) -> str:
     return text[:1].lower() + text[1:]
 
 
-def todo(items: list[dict[str, Any]]) -> dict[str, Any]:
-    """The words for service.todo(): what an agent can do after an approval, and how many ideas only the owner can carry out."""
-    agent = []
+def todo(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The words for service.todo(): what an agent can do after an approval, with the message for it."""
+    found = []
     for p in items:
         after = following(p)
         if after and after["message"]:
-            agent.append({
+            found.append({
                 "id": p["id"],
                 "label": kind(p)["label"],
                 "title": safe(p["title"]),
@@ -99,8 +101,7 @@ def todo(items: list[dict[str, Any]]) -> dict[str, Any]:
                 "steps": [safe(step).replace("the message below", "this message") for step in after["steps"]],
                 "message": safe(after["message"]),
             })  # fmt: skip
-    agent.sort(key=lambda a: bool(a["filed"]))
-    return {"agent": agent, "owner": len(items) - len(agent)}
+    return sorted(found, key=lambda a: bool(a["filed"]))
 
 
 def todo_text(item: dict[str, Any]) -> str:
@@ -135,16 +136,21 @@ def _state(p: dict[str, Any]) -> str:
 
 def overview(data: dict[str, Any], drawn: int = 60) -> dict[str, Any]:
     """The words for service.overview(). `drawn` is how many sessions fit in the chart."""
-    recurring = [p for p in data["problems"] if p["recurring"]]
-    once = len(data["problems"]) - len(recurring)
+    mine = yours(data["problems"])
+    ongoing = sum(not p["quiet"] for p in mine)
+    listed = [p for p in data["problems"] if not (p["recurring"] and p["owner"])]
+    recurring = [p for p in listed if p["recurring"]]
+    once = len(listed) - len(recurring)
     total = len(data["sessions"])
     if not total:
         headline = ["No sessions read yet.", ""]
         subline = "Run: aef ingest. It reads your agent's session files and changes none of them."
     else:
-        again = f"{many(len(recurring), 'problem')} {'keeps' if len(recurring) == 1 else 'keep'} coming back." if recurring else "Nothing keeps coming back."
+        again = f"{many(len(recurring), 'problem')} {'keeps' if len(recurring) == 1 else 'keep'} coming back." if recurring else f"{many(ongoing, 'problem')} only you can fix." if ongoing else "Nothing keeps coming back."
         headline = [f"{many(data['failures'], 'failure')} on record. ", again] if data["failures"] else ["No failures on record.", ""]
         subline = f"Read from {many(total, 'session')} of your coding agents. " + (f"{many(once, 'other failure')} happened in one session only, so nothing is proposed for {'it' if once == 1 else 'them'}." if once else "")
+        if recurring and ongoing:
+            subline = f"{subline.rstrip()} {many(ongoing, 'more problem')} {'is' if ongoing == 1 else 'are'} yours to fix."
     links = {p["signature"]: p["id"] for p in data["proposals"] if p["author"] == "rules" and "signature" in p}
     titles = {p["id"]: p["title"] for p in data["proposals"]}
     key = data["key"]
@@ -154,8 +160,10 @@ def overview(data: dict[str, Any], drawn: int = 60) -> dict[str, Any]:
         "chartnote": ("Each block is one session, oldest on the left." + (f" The latest {drawn} of {total} are drawn." if total > drawn else "")) if total else "",
         "rows": [
             {"title": p["title"], "count": many(len(p["tasks"]), "session"), "recurring": p["recurring"], "tasks": p["tasks"], "proposal": links.get(p["signature"]) if p["recurring"] else None}
-            for p in sorted(data["problems"], key=lambda p: not p["recurring"])
+            for p in sorted(listed, key=lambda p: not p["recurring"])
         ],
+        "yours": mine,
+        "yoursnote": YOURS if mine else "Nothing here. A problem appears when the same failure shows up in two separate sessions and no agent can fix it, such as being logged out.",
         "proposals": [{"id": p["id"], "title": p["title"], "kind": kind(p), "state": _state(p), "short": p.get("problem") or p.get("statement") or p.get("reason") or ""} for p in data["proposals"]],
         "skills": [[f"{s['name']}, version {s['version']}", _skill_use(s["performance"])] for s in data["skills"]] or [["None yet. Only skills you approve appear here.", ""]],
         "servers": [[f"{s['name']}, version {s['version']}", _server_use(s)] for s in data["servers"]] or [["None yet. Only servers you approve appear here.", ""]],
@@ -165,6 +173,38 @@ def overview(data: dict[str, Any], drawn: int = 60) -> dict[str, Any]:
         "activity": [[_activity(a, titles), a["at"]] for a in data["audit"]],
         "integrity": "The record was altered" if data["integrity"] else f"Record intact. Key {key['fingerprint']}" if key else "Record intact. No owner key yet",
     }
+
+
+YOURS = (
+    "AEF cannot fix these, and neither can your agent. AEF keeps the record and suggests what you can do. There is nothing to approve. "
+    f"One is marked “No longer seen” by itself after {engine.QUIET_SESSIONS} later sessions without the error, or {engine.QUIET_DAYS} days. If the error returns, so does the problem."
+)
+
+
+def _logged(e: dict[str, Any]) -> dict[str, Any]:
+    texts = ([["cmd", e["command"]]] if e["command"] else []) + [["", e["excerpt"] or "(no output)"]]
+    return {"texts": texts, "note": f"{day(e['started_at'])}, {e['path'].split('/')[-1]} line {e['line']}. ", "check": "", "good": True}
+
+
+def yours(problems: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Recurring problems only the owner can fix. Those that still happen come first."""
+    found = []
+    for p in problems:
+        if not (p["recurring"] and p["owner"]):
+            continue
+        host = HOST_NAMES.get(p["last_host"]) or str(p["last_host"])
+        later = many(p["since"], f"later {host} session") + (f" that used {p['program']}" if p["program"] else "")
+        found.append({
+            "title": p["title"],
+            "quiet": p["quiet"],
+            "state": "No longer seen" if p["quiet"] else "Still happening",
+            "count": many(len(p["tasks"]), "session"),
+            "seen": f"{many(p['occurrences'], 'time')} in {many(len(p['tasks']), 'session')}. Last on {day(p['last_seen'])} in {host}. " + (f"Not seen in {later}." if p["since"] else f"There is no later {host} session{f' that used {p["program"]}' if p['program'] else ''}, so nobody knows yet whether it is gone."),
+            "suggestion": p["suggestion"],
+            "tasks": p["tasks"],
+            "log": [_logged(e) for e in p["latest"]],
+        })  # fmt: skip
+    return sorted(found, key=lambda p: p["quiet"])
 
 
 VERDICTS = {
@@ -359,8 +399,6 @@ def _carry_out(p: dict[str, Any], send: str) -> tuple[list[str], str]:
             return [f"{send} It looks for a tool that does this job and files what it finds as a new proposal.", "Read that proposal and approve it. Only then is the fix in use.", again], (
                 start + "If a tool you already have does the same job, file that as a fact with update_knowledge. If none does, look for an MCP server with discover_mcp and propose it with propose_mcp_installation."
             )
-        case "environment" | "permissions":
-            return ["This fix is yours to make, outside AEF. Your agent cannot do it for you. “What to do about it” says what is needed.", "There is nothing more to approve for it.", again], ""
         case _:
             return [f"{send} It looks for the cause and files a fix as a new proposal.", "Read that proposal and approve it. An idea installs nothing, a skill or a fact is put to use.", again], (
                 start + "Tell me what causes them. Then file a fix: create_skill for a way of working, update_knowledge for a fact, or tell me what I have to change myself."
@@ -545,8 +583,7 @@ def _proof(p: dict[str, Any]) -> list[dict[str, Any]]:
         head(f"Proof: the latest {len(p['proof'])} of {len(p['evidence'])}" if len(p["evidence"]) > len(p["proof"]) else f"Proof: {many(len(p['proof']), 'recorded failure')}")
     for e in p["proof"]:
         good = e["source"] == "matches the session file"
-        texts = ([["cmd", e["command"]]] if e["command"] else []) + [["", e["excerpt"] or "(no output)"]]
-        out.append({"texts": texts, "note": f"{day(e['started_at'])}, {e['path'].split('/')[-1]} line {e['line']}. ", "check": f"{'Checked: it' if good else 'Warning: this'} {e['source']}.", "good": good})
+        out.append(_logged(e) | {"check": f"{'Checked: it' if good else 'Warning: this'} {e['source']}.", "good": good})
     for m in p["remembered"]:
         box(f"{m['id']}\n{m['title']}\n{m['body']}")
     return out

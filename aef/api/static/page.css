@@ -76,6 +76,21 @@ button:disabled { opacity: .5; cursor: default; }
 #decidedwrap { margin-top: 2.5rem; }
 .nothing { padding: 1.25rem 0; color: var(--soft); max-width: 60ch; }
 
+.own { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.own .what { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; }
+.own .effect { color: var(--soft); font-size: .875rem; }
+.own h3 { margin-top: .25rem; font-size: 1.1875rem; font-weight: 600; line-height: 1.3; }
+.own .strip { height: .875rem; margin: .625rem 0; }
+.own .strip i.hit { background: var(--signal); }
+.own.quiet .strip i.hit { background: var(--once); }
+.own.quiet h3 { color: var(--soft); }
+.standing { padding: .0625rem .5rem; border-radius: 3px; background: var(--signal); color: #1c1304; font-size: .8125rem; font-weight: 600; }
+.quiet .standing { background: var(--empty); color: var(--ink); }
+.advice { max-width: 75ch; }
+.own details { margin-top: .5rem; }
+.own summary { color: var(--soft); font-size: .9375rem; cursor: pointer; }
+.own .proof { margin-top: .5rem; }
+
 .setup, .alarm { background: var(--raised); border-left: 4px solid var(--act); padding: 1.25rem 1.5rem; }
 .alarm { border-color: var(--bad); }
 .setup p { max-width: 60ch; margin: .375rem 0 1rem; }

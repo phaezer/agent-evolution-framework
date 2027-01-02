@@ -11,7 +11,7 @@ In the tables, `?` marks an input that may be left out. `evidence` is a list of 
 | Tool | Input | What it returns or does |
 |---|---|---|
 | `reflect_on_session` | `session` (`host:id`) | Full reflection |
-| `identify_capability_gap` | none | Failures in two or more sessions |
+| `identify_capability_gap` | none | Failures in two or more sessions. `owner` marks those [only you can fix](review.md#yours-to-fix) |
 | `review_past_failures` | `signature?`, `limit?` | Evidence with file and line |
 | `identify_reusable_knowledge` | none | Failed calls with the changed call that worked |
 | `evaluate_approach` | `first`, `second` (programs or tools, such as `grep` and `rg`) | Observed failure rates and speed |

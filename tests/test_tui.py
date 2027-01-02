@@ -7,15 +7,16 @@ import os
 import subprocess
 import sys
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
 from textual.pilot import Pilot
-from textual.widgets import Input, OptionList, Static
+from textual.widgets import Input, OptionList, Static, TabbedContent
 
 from aef import view
 from aef.core.governance.keys import Passkey, WrongPassphrase
-from aef.demo import PASSPHRASE
+from aef.demo import PASSPHRASE, fail, write_session
 from aef.service import Service
 from aef.tui import Ask, Proposal, Review, safe
 
@@ -142,7 +143,7 @@ def test_all_sections_open_and_match_the_page(service: Service) -> None:
     seen = view.overview(service.overview())
 
     async def steps(app: Review, pilot: Pilot[None]) -> None:
-        for n in range(1, 7):
+        for n in range(1, 8):
             await pilot.press(str(n))
             await pilot.pause()
         shown = text(app)
@@ -160,7 +161,7 @@ def test_the_key_is_made_and_changed_here(make: Any) -> None:
     service = make(key=False)
 
     async def steps(app: Review, pilot: Pilot[None]) -> None:
-        await pilot.press("7")
+        await pilot.press("8")
         await pilot.click("#make")
         await settle(app, pilot)
         for fresh, again, problem in (("short", "short", "10 characters"), ("long enough 1", "long enough 2", "do not match")):
@@ -189,7 +190,7 @@ def test_a_passkey_can_be_removed_here(service: Service) -> None:
     service.add_passkey(PASSPHRASE, Passkey("touch-id", "ab" * 32), "cd" * 32)
 
     async def steps(app: Review, pilot: Pilot[None]) -> None:
-        await pilot.press("7")
+        await pilot.press("8")
         app.screen.query_one("#passkeys").focus()
         await pilot.press("enter")
         await settle(app, pilot)
@@ -212,3 +213,20 @@ def test_an_altered_record_is_said_loudly(service: Service, monkeypatch: pytest.
 def test_without_a_terminal_it_says_what_to_do(service: Service) -> None:
     done = subprocess.run([sys.executable, "-m", "aef", "tui"], env={**os.environ, "AEF_HOME": str(service.home)}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=30)
     assert done.returncode == 1 and "ssh -t" in done.stderr
+
+
+def test_what_only_the_owner_can_fix_has_its_own_tab(make: Any) -> None:
+    def sessions(folder: Path) -> None:
+        for n in (1, 2):
+            write_session(folder, f"s{n}", "Open the pull request", [fail("gh pr create", "gh: authentication failed", 4)], n)
+
+    async def steps(app: Review, pilot: Pilot[None]) -> None:
+        await pilot.press("4")
+        await pilot.pause()
+        tabs = app.screen.query_one("#tabs", TabbedContent)
+        assert tabs.active == "yours" and str(tabs.get_tab("yours").label) == "Yours (1)"
+        seen = str(app.screen.query_one("#yours-text", Static).render())
+        assert "Still happening" in seen and "What you can do: Check which login" in seen and "authentication failed" in seen
+        assert app.screen.query_one("#problems-list", OptionList).option_count == 0
+
+    drive(make(sessions=sessions), steps)

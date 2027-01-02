@@ -21,7 +21,7 @@ Run it with the `aef` command line program:
 1. **It starts with `approve`, `reject`, `revoke`, `key`, `config name=value` or `server secret`**: do not run it. Only the owner can, with a passphrase in a real terminal. Give the user the exact command to type in a terminal of their own, or offer `aef ui up`, which opens the review page. Stop there.
 2. **It is `todo`, with or without an id**: follow "Carry out an approved change" below.
 3. **It starts with another aef command** (`ingest`, `problems`, `ui up`, `skill list`): run exactly `aef` followed by the request. Keep the user's words and quote them safely for the shell.
-4. **It is a question or a wish in plain words**: find the command that fits in `aef --help` and `aef <command> --help`, then run it. Example: "what keeps failing" is `aef problems`.
+4. **It is a question or a wish in plain words**: find the command that fits in `aef --help` and `aef <command> --help`, then run it. Example: "what keeps failing" is `aef problems`. What it lists under "Yours to fix" is for the user: show it with its suggestion, and do not try to fix it yourself.
 5. **It is empty**: run `aef problems`, `aef proposals` and `aef todo`. Say what recurs, what waits for a decision and what is approved but not done.
 
 Then say in a few lines what came out. If a command fails, show its message and the fix it names. Do not work around it.

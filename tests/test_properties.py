@@ -13,7 +13,7 @@ from aef.schemas import Evidence, digest
 
 STATES = ("proposed", "approved", "rejected", "revoked")
 ACTIONS = ("approve", "reject", "revoke")
-KINDS = (("missing-command:x", "missing-capability", False), ("network:y", "environment", False), ("no-match:grep", "normal-work", True))
+KINDS = (("missing-command:x", "missing-capability", False), ("timeout:y", "environment", False), ("no-match:grep", "normal-work", True))
 
 
 def test_every_history_of_three_tasks():

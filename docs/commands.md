@@ -21,7 +21,7 @@
 | Command | What it does |
 |---|---|
 | `aef ingest` | Read new sessions and file proposals for what recurs. `--host pi --file F` reads one file. Hosts: `pi`, `claude-code`, `opencode`, `github-copilot-chat` |
-| `aef problems` | What fails, recurring first |
+| `aef problems` | What fails, recurring first. Below that, [what only you can fix](review.md#yours-to-fix), with a suggestion |
 | `aef reflect <host>:<session id>` | Everything AEF found in one session that was read, such as `pi:01a2...` |
 | `aef recall "<prompt>"` | The notes Pi would get for that prompt. Prints nothing when none fit, or when the prompt is shorter than 12 characters |
 | `aef search "<text>"` | Search memory |

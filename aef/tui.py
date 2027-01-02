@@ -24,7 +24,7 @@ from aef.service import Service
 from aef.view import safe
 
 ERRORS = (WrongPassphrase, IntegrityError, ValueError, RuntimeError, OSError, psycopg.Error)
-TABS = {"waiting": "Waiting", "decided": "Decided", "problems": "Problems", "use": "In use", "results": "Results", "activity": "Activity", "key": "Your key"}
+TABS = {"waiting": "Waiting", "decided": "Decided", "problems": "Problems", "yours": "Yours", "use": "In use", "results": "Results", "activity": "Activity", "key": "Your key"}
 THEME = Theme(name="aef", primary="#2dd4bf", accent="#f59e0b", error="#f87171", warning="#fbb040", background="#0c0e11", surface="#171b1f", panel="#22282d", foreground="#e8ebed", dark=True)
 
 
@@ -211,7 +211,7 @@ class Review(App[None]):
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar = [
         *(Binding(str(n), f"tab('{name}')", show=False) for n, name in enumerate(TABS, 1)),
-        Binding("1-7", "none", "Sections", key_display="1-7"),
+        Binding("1-8", "none", "Sections", key_display="1-8"),
         Binding("ctrl+r", "load", "Refresh"),
         Binding("q", "quit", "Quit"),
     ]
@@ -278,7 +278,7 @@ class Review(App[None]):
                                 yield Button("Make your owner key", id="make", variant="primary")
                                 yield Button("Change passphrase", id="change")
                             yield OptionList(id="passkeys", markup=False)
-                    elif name in ("use", "results", "activity"):
+                    elif name in ("yours", "use", "results", "activity"):
                         with VerticalScroll():
                             yield Static(id=f"{name}-text", classes="list")
                     else:
@@ -376,6 +376,19 @@ class Review(App[None]):
             strip = [("█", "$accent" if p["recurring"] else "$foreground 60%") if s["task_id"] in hits else ("·", "dim") for s in sessions]
             rows.append((f"{p['proposal'] or ''}#{n}", words((p["title"], "bold" if p["recurring"] else ""), (f"  {p['count']}" + ("" if p["recurring"] else ", not recurring") + "\n", "dim"), *strip, "\n")))
         self.rows("problems-list", rows)
+
+        mine: list[str | tuple[str, str]] = [("Yours to fix\n", "bold"), (seen["yoursnote"] + "\n\n", "dim")]
+        for p in seen["yours"]:
+            hits = set(p["tasks"])
+            mine += [(p["state"], "dim" if p["quiet"] else "bold $warning"), "  ", (p["title"], "" if p["quiet"] else "bold"), "\n"]
+            mine += [("█", "$foreground 60%" if p["quiet"] else "$accent") if s["task_id"] in hits else ("·", "dim") for s in sessions]
+            mine += [f"\n{p['seen']}\n", ("What you can do: ", "bold $primary"), p["suggestion"], "\n"]
+            for entry in p["log"]:
+                said = " ".join(" ".join(text for _, text in entry["texts"]).split())
+                mine.append((f"  {entry['note']}{said[:160]}{'…' if len(said) > 160 else ''}\n", "dim"))
+            mine.append("\n")
+        put("yours-text", *mine)
+        home.query_one("#tabs", TabbedContent).get_tab("yours").label = Content(f"Yours ({sum(not p['quiet'] for p in seen['yours'])})")
 
         use: list[str | tuple[str, str]] = []
         for name, title in (("skills", "Skills in use"), ("servers", "Servers in use"), ("knowledge", "Approved knowledge")):

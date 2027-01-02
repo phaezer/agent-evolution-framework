@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 
 from aef.core.redact import redact
@@ -19,6 +20,8 @@ PROCEDURAL = "recurring procedural problem"
 CAPABILITY = "missing executable capability"
 SYSTEMIC = "systemic limitation"
 RECURRING = {PROCEDURAL, CAPABILITY, SYSTEMIC}
+OWNER = ("environment", "permissions")  # Kinds of fix that no agent can make: a login, credit, the network, access.
+QUIET_SESSIONS, QUIET_DAYS = 5, 30
 
 _CORRECTION = re.compile(
     r"(?i)^\s*(?:no[,.!]? (?:that|this|not|don't|do not|you|i (?:said|meant|asked))\b|nope\b|that(?:'s| is) (?:wrong|not)|this is wrong|wrong[,.! ]|not what i|you (?:forgot|missed|ignored|broke)|"
@@ -75,7 +78,7 @@ _ADVICE: dict[str, dict[str, Any]] = {
         "title": "Sessions start while the model is logged out",
         "cause": "The host was started without a valid login, often by a background job.",
         "lesson": "This host has been logged out in many sessions. Tell the owner to log in.",
-        "fix": "The owner logs in, or turns off the job that keeps starting these sessions.",
+        "fix": "Log in to this agent again. If you did not start these sessions yourself, find the background job that does and turn it off.",
         "benefit": "Sessions stop dying before they do any work.",
         "type": "environment",
         "reuse": 4,
@@ -86,7 +89,7 @@ _ADVICE: dict[str, dict[str, Any]] = {
         "title": "Sessions ask for a model this account cannot use",
         "cause": "The host is set to a model name that is gone or not allowed here.",
         "lesson": "This host has asked for a model it cannot use before. Tell the owner which one.",
-        "fix": "The owner sets a model this account can use.",
+        "fix": "Set a model your account can use in the settings of this agent, or of the job that starts these sessions.",
         "benefit": "Sessions stop failing on their first message.",
         "type": "environment",
         "reuse": 3,
@@ -97,7 +100,7 @@ _ADVICE: dict[str, dict[str, Any]] = {
         "title": "The model account has no credit or quota left",
         "cause": "The account behind the model had no credit left, or its plan does not allow the call.",
         "lesson": "Model credit has run out here before. Tell the owner when a call is refused for credit.",
-        "fix": "The owner adds credit, changes the plan, or picks another model.",
+        "fix": "Add credit, change your plan, or pick another model.",
         "benefit": "Work is not cut off partway.",
         "type": "environment",
         "reuse": 3,
@@ -108,7 +111,7 @@ _ADVICE: dict[str, dict[str, Any]] = {
         "title": "The model stops with an error",
         "cause": "The service behind the model failed, or the reason was not recorded.",
         "lesson": "Model calls have failed here before. Save progress before long steps.",
-        "fix": "The owner checks the service this host uses.",
+        "fix": "Look at the status page of the service behind your model. If it keeps failing, pick another model.",
         "benefit": "Fewer sessions cut short.",
         "type": "environment",
         "reuse": 3,
@@ -141,7 +144,7 @@ _ADVICE: dict[str, dict[str, Any]] = {
         "title": "No network connection for {name}",
         "cause": "The service behind {name} could not be reached.",
         "lesson": "Check the connection before you retry {name}.",
-        "fix": "Look at the network path {name} uses. This is outside the agent.",
+        "fix": "Check your connection, proxy or VPN, and whether the service {name} talks to is up.",
         "benefit": "Fewer sessions cut short.",
         "type": "environment",
         "reuse": 2,
@@ -152,7 +155,7 @@ _ADVICE: dict[str, dict[str, Any]] = {
         "title": "{name} is refused access",
         "cause": "The credentials or permissions {name} runs with do not allow this.",
         "lesson": "{name} lacks access here. Ask the owner, do not work around it.",
-        "fix": "The owner reviews what access {name} should have.",
+        "fix": "Check which login or permissions {name} uses. Give it access only if your agent should have it.",
         "benefit": "Blocked work is raised early.",
         "type": "permissions",
         "reuse": 2,
@@ -213,6 +216,22 @@ def advice(signature: str) -> dict[str, Any]:
     name = "the model" if signature == "network:model" else name
     source = _ADVICE.get(signature.replace(":", "-")) or _ADVICE.get(kind, _ADVICE["other"])
     return {key: value.format(name=name) if isinstance(value, str) else value for key, value in source.items()}
+
+
+def owner_only(signature: str) -> bool:
+    """Whether only the owner can fix this. Such a failure is recorded with a suggestion and never proposed."""
+    return advice(signature)["type"] in OWNER
+
+
+def standing(problem: dict[str, Any], sessions: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Whether a problem still shows up. Only later sessions of the agent it last happened in count, and for a program only those that used it."""
+    host, last = problem["last_host"], problem["last_seen"][:19]
+    kind, _, rest = problem["signature"].partition(":")
+    program = "" if kind == "model" or rest == "model" else rest
+    later = [s for s in sessions if s["host"] == host and s["started_at"][:19] > last]
+    since = sum(not program or program in s["stats"] for s in later)
+    days = max(((datetime.fromisoformat(s["started_at"][:19]) - datetime.fromisoformat(last)).days for s in later), default=0)
+    return {"since": since, "program": program, "quiet": since >= QUIET_SESSIONS or days >= QUIET_DAYS}
 
 
 def _command(event: Event) -> str:
@@ -308,13 +327,17 @@ def find_problems(evidence: Iterable[Evidence], min_tasks: int = MIN_TASKS) -> l
                 "title": text["title"],
                 "class": label,
                 "recurring": label in RECURRING,
+                "owner": owner_only(signature),
                 "tasks": tasks,
+                "last_seen": items[-1].started_at,
+                "last_host": items[-1].task_id.split(":")[0],
                 "occurrences": len(items),
                 "recovered": sum(e.recovered for e in items),
                 "evidence": [e.id for e in items],
                 "confidence": confidence(signature, len(tasks)),
                 "hypothesis": text["cause"],
                 "lesson": text["lesson"],
+                "suggestion": text["fix"],
             }
         )
     return sorted(problems, key=lambda p: (-len(p["tasks"]), -p["occurrences"], p["signature"]))
@@ -377,16 +400,21 @@ def reflect(session: Session, history: Iterable[Evidence] = (), min_tasks: int =
         "lessons": list(dict.fromkeys(p["lesson"] for p in problems)),
         "reusable_knowledge": reusable(session),
         "evidence": [e.id for e in own],
-        "proposed_improvements": [draft(p) for p in gaps],
+        "proposed_improvements": [draft(p) for p in gaps if not p["owner"]],
         "confidence": max((p["confidence"] for p in gaps), default=0.0),
         "expected_benefit": list(dict.fromkeys(advice(p["signature"])["benefit"] for p in gaps)),
     }
+
+
+FOR_OWNER = "Only the owner can fix this one, so it is never proposed. Tell the owner about it. AEF lists it under “Yours to fix”, with a suggestion."
 
 
 def draft(problem: dict[str, Any]) -> dict[str, Any]:
     """A backlog entry with every field. Refuses anything that is not recurring."""
     if not problem["recurring"] or len(problem["tasks"]) < MIN_TASKS:
         raise ValueError("Not recurring: a proposal needs the same failure in at least two distinct tasks.")
+    if problem["owner"]:
+        raise ValueError(FOR_OWNER)
     text = advice(problem["signature"])
     frequency = len(problem["tasks"])
     return {
@@ -409,7 +437,7 @@ def draft(problem: dict[str, Any]) -> dict[str, Any]:
         "risk": text["risk"],
         "confidence": problem["confidence"],
         "dependencies": [],
-        "approval_level": 3 if text["type"] in ("capability", "permissions", "environment") else 2,
+        "approval_level": 3 if text["type"] == "capability" else 2,
         "author": "rules",
     }
 

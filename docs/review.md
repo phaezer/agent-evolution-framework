@@ -42,13 +42,33 @@ An idea names a problem and a possible fix. AEF does not start the work by itsel
 | A way of working, or something to know | Your agent. Choose **Copy message** and paste it into your agent's chat. The agent files a skill or a fact as a new proposal, and the fix is in use when you approve that one |
 | A missing program | You install it. Or your agent looks for a replacement, with the message shown |
 | A missing tool | Your agent, with the message shown. It looks for a replacement or an MCP server |
-| A login, a model, credit, the network or access rights | You, outside AEF. There is nothing more to approve |
 
 In your agent, [`/aef todo`](getting-started.md#carry-out-what-you-approved) lists these ideas and sends the message for you.
 
 Your agent needs AEF's [MCP tools](mcp-tools.md) for this. In the terminal view, `c` copies the message. `aef approve <id>` prints the same steps.
 
 To see whether a fix worked, look at **Failures by session** on the page later. The problem should stop showing up.
+
+## Yours to fix
+
+Some failures no agent can fix: being logged out, no credit left, a model your account cannot use, a model service that fails, no network, or a program without access. AEF cannot fix them either. It keeps the record and suggests what you can do. They are not proposals, so there is nothing to approve, reject or revoke.
+
+| Where | How they are shown |
+|---|---|
+| Review page | The section **Yours to fix** |
+| Terminal view | The tab **Yours**, with the number that still happen |
+| Commands | `aef problems`, below the other problems |
+
+Each one shows how often it happened, when it happened last, a suggestion, and the latest logged errors. Like a proposal, it appears only when the same failure shows up in two or more separate sessions.
+
+You do not mark one as fixed. AEF marks it **No longer seen** when one of these is true:
+
+- Five later sessions of the same agent did not have the error. For a program such as `gh`, only sessions that used it count.
+- The same agent had a session 30 or more days after the last error, and the error did not return.
+
+If the error returns, the problem goes back to **Still happening**.
+
+Until version 0.1.4 these were ideas you could approve. Those ideas are no longer listed. Your signed decisions about them stay on record.
 
 ## Undo
 

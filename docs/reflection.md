@@ -18,6 +18,8 @@ Each failure gets a name that is the same every time, called its signature. Exam
 
 Some nonzero exits are normal work: a search with no match, a failing test. They are counted as harmless and never proposed.
 
+Failures that only you can fix (`model:...`, `network:...` and `access:...`) are not proposed either. AEF lists them under [Yours to fix](review.md#yours-to-fix).
+
 ## The five classes
 
 This table uses the default of two sessions. The setting [`min_tasks`](configuration.md#settings) can raise that number, never lower it.

@@ -81,7 +81,7 @@ def test_a_package_needs_both_signatures(service: Service, offline: None) -> Non
     with pytest.raises(ValueError, match="nothing to test"):
         servers.test("echo")
     approve(service, first)
-    assert [(item["id"], item["label"]) for item in view.todo(service.todo())["agent"]] == [(first, "MCP server to test")]
+    assert [(item["id"], item["label"]) for item in view.todo(service.todo())] == [(first, "MCP server to test")]
     with pytest.raises(ValueError, match="Test the server first"):
         servers.propose_registration("echo", "It passed its tests", ["pi"])
     servers.test("echo")

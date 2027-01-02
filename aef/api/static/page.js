@@ -15,13 +15,17 @@ async function call(path, body) {
   return data;
 }
 
-function row(problem, sessions) {
+function strip(problem, sessions) {
   const hits = new Set(problem.tasks);
-  const strip = el("span", { className: "strip" });
-  strip.setAttribute("aria-hidden", "true");
-  for (const session of sessions) strip.append(el("i", { className: hits.has(session.task_id) ? "hit" : "", title: `${session.host}, ${day(session.started_at)}` }));
+  const node = el("span", { className: "strip" });
+  node.setAttribute("aria-hidden", "true");
+  for (const session of sessions) node.append(el("i", { className: hits.has(session.task_id) ? "hit" : "", title: `${session.host}, ${day(session.started_at)}` }));
+  return node;
+}
+
+function row(problem, sessions) {
   const node = el(problem.proposal ? "a" : "div", { className: `row ${problem.recurring ? "again" : "once"}` },
-    el("span", { className: "what", textContent: problem.title }), strip, el("span", { className: "count", textContent: problem.count }));
+    el("span", { className: "what", textContent: problem.title }), strip(problem, sessions), el("span", { className: "count", textContent: problem.count }));
   if (problem.proposal) {
     node.href = `#${problem.proposal}`;
     node.addEventListener("click", () => { $(problem.proposal).open = true; });
@@ -30,9 +34,19 @@ function row(problem, sessions) {
 }
 
 const facts = (view) => el("dl", { className: "facts" }, ...view.facts.flatMap(([name, value]) => [el("dt", { textContent: name }), el("dd", { textContent: value })]));
-const proof = (view) => el("div", { className: "proof" }, ...view.proof.map((part) => part.head ? el("h4", { textContent: part.head }) : el("figure", {},
+const box = (part) => el("figure", {},
   ...part.texts.map(([className, textContent]) => el("pre", { className, textContent })),
-  part.note ? el("figcaption", {}, part.note, part.check ? el("span", { className: part.good ? "" : "mismatch", textContent: part.check }) : null) : null)));
+  part.note ? el("figcaption", {}, part.note, part.check ? el("span", { className: part.good ? "" : "mismatch", textContent: part.check }) : null) : null);
+const proof = (view) => el("div", { className: "proof" }, ...view.proof.map((part) => part.head ? el("h4", { textContent: part.head }) : box(part)));
+
+// Nothing to decide here: a record, a suggestion, and whether it still happens.
+function own(problem, sessions) {
+  return el("article", { className: `own${problem.quiet ? " quiet" : ""}` },
+    el("p", { className: "what" }, el("span", { className: "standing", textContent: problem.state }), el("span", { className: "effect", textContent: problem.seen })),
+    el("h3", { textContent: problem.title }), strip(problem, sessions),
+    el("p", { className: "advice" }, el("strong", { textContent: "What you can do: " }), problem.suggestion),
+    el("details", {}, el("summary", { textContent: problem.log.length === 1 ? "The logged error" : `The latest ${problem.log.length} logged errors` }), el("div", { className: "proof" }, ...problem.log.map(box))));
+}
 
 const badge = (kind) => el("span", { className: `kind${kind.live ? " live" : ""}`, textContent: kind.label });
 function next(view) {
@@ -218,6 +232,9 @@ async function load() {
   const once = view.rows.filter((p) => !p.recurring);
   $("rows").replaceChildren(...view.rows.filter((p) => p.recurring).map((p) => row(p, shown)),
     ...(once.length ? [el("p", { className: "divider", textContent: "Seen in one session only" }), ...once.map((p) => row(p, shown))] : []));
+  $("yourswrap").hidden = !view.yours.length;
+  $("yoursnote").textContent = view.yoursnote;
+  $("yours").replaceChildren(...view.yours.map((p) => own(p, shown)));
   const waiting = view.proposals.filter((p) => p.state === "Waiting");
   const decided = view.proposals.filter((p) => p.state !== "Waiting");
   $("waiting").replaceChildren(...(waiting.length ? waiting.map((p) => card(p, data.key)) : [el("p", { className: "nothing", textContent: "Nothing is waiting. A proposal appears when the same failure shows up in two separate sessions." })]));

@@ -41,20 +41,18 @@ def _show(value: Any) -> None:
     print(json.dumps(value, indent=2, ensure_ascii=False, default=str))
 
 
-def _todo(found: dict[str, Any], only: str | None, as_json: bool) -> None:
-    items = [item for item in found["agent"] if only in (None, item["id"])]
+def _todo(found: list[dict[str, Any]], only: str | None, as_json: bool) -> None:
+    items = [item for item in found if only in (None, item["id"])]
     if only and not items:
         raise ValueError(f"{only} has no message for an agent. List what has one: aef todo")
     if as_json:
-        _show(items[0] if only else found)
+        _show(items[0] if only else items)
     elif only:
         print(view.todo_text(items[0]))
     else:
         for item in items:
             print(f"{item['id']}  {item['label']:<26} {item['title']}{'  (a fix was filed)' if item['filed'] else ''}")
         print("Show one with its message: aef todo <id>" if items else "No approved change waits for your agent.")
-        if found["owner"]:
-            print(f"{view.many(found['owner'], 'approved idea')} only you can carry out. The steps are on the review page: aef ui up")
 
 
 def _serve(service: Service, port: int) -> None:
@@ -380,8 +378,12 @@ def run(args: argparse.Namespace, service: Service) -> int:
             found = service.problems()
             if args.json:
                 _show(found)
-            for p in [] if args.json else found:
+            for p in [] if args.json else [p for p in found if not (p["recurring"] and p["owner"])]:
                 print(f"{'RECURS' if p['recurring'] else 'one-off'}  {len(p['tasks']):>3} sessions {p['occurrences']:>4}x  {p['title']}  [{p['signature']}]")
+            if not args.json and (mine := view.yours(found)):
+                print(f"\nYours to fix\n{view.YOURS}")
+                for p in mine:
+                    print(f"\n{p['state']}: {p['title']}\n  {p['seen']}\n  What you can do: {p['suggestion']}")
         case "recall":
             if notes := service.recall(args.prompt, args.host):
                 print(notes)
