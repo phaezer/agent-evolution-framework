@@ -373,14 +373,19 @@ def run(args: argparse.Namespace, service: Service) -> int:
             if args.json:
                 _show(found)
             for p in [] if args.json else found:
-                print(f"{p['id']}  {p['status']:<9} {p['title']}")
+                print(f"{p['id']}  {p['status']:<9} {view.kind(p)['label']:<26} {p['title']}")
         case "show":
             _show(service.proposal(args.id))
         case "approve" | "reject" | "revoke":
             item = service.proposal(args.id)
             print(json.dumps({k: v for k, v in item.items() if k not in ("proof", "remembered")}, indent=2, ensure_ascii=False))
+            about = next((a for a in view.card(item)["actions"] if a["action"] == args.command), None)
+            if about:
+                print(f"\n{about['head']}\n{about['text']}\n")
             done = service.decide(args.id, args.command, _passphrase(f"Passphrase to {args.command} {args.id}: "), item["content_hash"], args.reason)
             print(f"{args.id} is now {done['status']}.")
+            if args.command == "approve" and (after := view.following(item | {"status": "approved"})):
+                print("\n".join(["", f"{after['head']}:", *(f"{n}. {step}" for n, step in enumerate(after["steps"], 1)), *(["", "The message for your agent:", after["message"]] if after["message"] else [])]))
             _told(done.get("hosts", []))
         case "config":
             if args.change:

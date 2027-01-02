@@ -19,17 +19,34 @@ When your agent files a proposal, the review page opens at it by itself. For a s
 
 ## What an approval does
 
-| Kind of proposal | After you approve |
+Each proposal has a label that says what it is. On the page, a filled label means that approving puts it to use. An outlined label means that nothing your agent uses changes yet. The terminal view shows outlined labels in brackets.
+
+| Label | After you approve |
 |---|---|
-| Improvement | The idea may be worked on. Nothing is installed or changed |
+| Idea | Nothing is installed or changed, and nothing is fixed yet. See [After you approve an idea](#after-you-approve-an-idea) |
 | Skill | The exact text is used from the next Pi session |
-| Try an MCP server | The package may be downloaded and tested. The agent cannot use it yet |
-| Use an MCP server | The agent gets its tools, with the permissions shown |
-| Knowledge | Pi is told this fact when it fits a task. Other agents find it when they search |
-| Merge or remove memories | The old memories are hidden, not deleted. For a merge, the new statement becomes approved knowledge |
+| MCP server to test | The package may be downloaded and tested. The agent cannot use it yet |
+| MCP server to use | The agent gets its tools, with the permissions shown |
+| Fact | Pi is told this fact when it fits a task. Other agents find it when they search |
+| Memory merge or memory removal | The old memories are hidden, not deleted. For a merge, the new statement becomes approved knowledge |
 | Settings | They take effect right away |
-| Benchmark or history | [Experiments](experiments.md) and [methods](methods.md) may be judged on it |
-| Method | It makes one of AEF's own choices from now on |
+| Tests for a skill, or past sessions to judge on | [Experiments](experiments.md) and [methods](methods.md) may be judged on it |
+| AEF's own method | It makes one of AEF's own choices from now on |
+
+## After you approve an idea
+
+An idea names a problem and a possible fix. AEF does not start the work by itself, and your agent is not told that you approved. Open the approved idea and follow **What to do now**. The steps depend on the fix:
+
+| The fix | Who makes it |
+|---|---|
+| A way of working, or something to know | Your agent. Choose **Copy message** and paste it into your agent's chat. The agent files a skill or a fact as a new proposal, and the fix is in use when you approve that one |
+| A missing program | You install it. Or your agent looks for a replacement, with the message shown |
+| A missing tool | Your agent, with the message shown. It looks for a replacement or an MCP server |
+| A login, a model, credit, the network or access rights | You, outside AEF. There is nothing more to approve |
+
+Your agent needs AEF's [MCP tools](mcp-tools.md) for this. In the terminal view, `c` copies the message. `aef approve <id>` prints the same steps.
+
+To see whether a fix worked, look at **Failures by session** on the page later. The problem should stop showing up.
 
 ## Undo
 

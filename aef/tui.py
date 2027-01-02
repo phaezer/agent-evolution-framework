@@ -25,7 +25,7 @@ from aef.service import Service
 
 ERRORS = (WrongPassphrase, IntegrityError, ValueError, RuntimeError, OSError, psycopg.Error)
 TABS = {"waiting": "Waiting", "decided": "Decided", "problems": "Problems", "use": "In use", "results": "Results", "activity": "Activity", "key": "Your key"}
-THEME = Theme(name="aef", primary="#3fa37c", accent="#e0694e", error="#f0624a", warning="#d9a441", background="#121614", surface="#1a201d", panel="#232b27", foreground="#e4e9e6", dark=True)
+THEME = Theme(name="aef", primary="#2dd4bf", accent="#f59e0b", error="#f87171", warning="#fbb040", background="#0c0e11", surface="#171b1f", panel="#22282d", foreground="#e8ebed", dark=True)
 
 
 def safe(text: object) -> str:
@@ -36,6 +36,11 @@ def safe(text: object) -> str:
 def words(*parts: str | tuple[str, str]) -> Content:
     """Text with a style for each part. Nothing in it is read as markup."""
     return Content.assemble(*(Content(safe(p)) if isinstance(p, str) else Content.styled(safe(p[0]), p[1]) for p in parts))
+
+
+def badge(kind: dict[str, Any]) -> tuple[str, str]:
+    """The sort of proposal. Filled when approving puts it to use, as on the page."""
+    return (f" {kind['label']} ", "bold $background on $primary") if kind["live"] else (f"[{kind['label']}]", "bold $accent")
 
 
 class Ask(ModalScreen[Any]):
@@ -115,6 +120,7 @@ class Proposal(Screen[None]):
         Binding("a", "decide('approve')", "Approve"),
         Binding("r", "decide('reject')", "Reject"),
         Binding("v", "decide('revoke')", "Revoke"),
+        Binding("c", "copy", "Copy message"),
         Binding("escape,q", "app.pop_screen", "Back", key_display="esc"),
     ]
     HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (120, "-wide")]
@@ -147,10 +153,15 @@ class Proposal(Screen[None]):
             self.app.call_from_thread(self.fill, full, card)
 
     async def fill(self, full: dict[str, Any], card: dict[str, Any]) -> None:
-        self.query_one("#title", Static).update(words((full["title"], "bold"), f"  {card['state']}  ", (full["id"], "dim")))
+        self.query_one("#title", Static).update(words(badge(card["kind"]), f"  {card['state']}  ", (full["id"], "dim"), "\n", (full["title"], "bold")))
         facts, proof = self.query_one("#facts"), self.query_one("#proof")
         await facts.remove_children()
         await proof.remove_children()
+        if after := card["next"]:
+            lines: list[str | tuple[str, str]] = [(after["head"], "bold $primary"), *(f"\n{n}. {step}" for n, step in enumerate(after["steps"], 1))]
+            if after["message"]:
+                lines += [("\n\nMessage for your agent (c copies it)\n", "bold $primary"), after["message"]]
+            await facts.mount(Static(words(*lines), classes="next"))
         await facts.mount_all([Static(words((name, "dim"), f"\n{value}"), classes="fact") for name, value in card["facts"]])
         await proof.mount_all([Static(words((part["head"], "bold")), classes="head") if "head" in part else self.box(part) for part in card["proof"]])
         self.full, self.card = full, card
@@ -165,7 +176,13 @@ class Proposal(Screen[None]):
         return Static(words(*lines), classes="box")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "copy":
+            return bool((self.card.get("next") or {}).get("message"))
         return action != "decide" or any(a["action"] == parameters[0] for a in self.card["actions"])
+
+    def action_copy(self) -> None:
+        self.app.copy_to_clipboard(self.card["next"]["message"])
+        self.notify("Copied. If pasting does not work, your terminal does not allow it: select the text instead.")
 
     def action_decide(self, action: str) -> None:
         full, chosen = self.full, next(a for a in self.card["actions"] if a["action"] == action)
@@ -190,7 +207,8 @@ class Proposal(Screen[None]):
             hosts = done.get("hosts")
             self.app.tell(f"Your decision is saved, but one host could not be told. {' '.join(hosts)} Run: aef server sync" if hosts else "")
             self.app.load()
-        self.notify("Your decision is signed and saved.")
+        self.notify("Your decision is signed and saved." + (" What to do now is at the top." if done["status"] == "approved" else ""))
+        self.query_one("#sheet").scroll_home(animate=False)
 
 
 class Review(App[None]):
@@ -204,6 +222,8 @@ class Review(App[None]):
     ]
     CSS = """
     #top { height: auto; padding: 0 1; }
+    #brand { height: 2; }
+    #mark { width: 7; }
     #integrity, .soft, #subline { color: $text-muted; }
     #integrity.bad, #alarm { color: $error; text-style: bold; }
     #alarm, #told { display: none; margin-top: 1; }
@@ -214,6 +234,7 @@ class Review(App[None]):
     TabPane { padding: 0 1; }
     OptionList { border: none; background: $background; height: 1fr; padding: 0; }
     OptionList > .option-list--option { padding: 0 1; }
+    OptionList > .option-list--option-highlighted, OptionList:focus > .option-list--option-highlighted { background: $panel; color: $foreground; }
     #keys OptionList { height: auto; max-height: 12; }
     .note { margin: 1 0; color: $text-muted; }
     .list { margin-bottom: 1; }
@@ -222,6 +243,7 @@ class Review(App[None]):
     #columns { height: auto; layout: vertical; }
     #facts, #proof { height: auto; }
     .fact { margin-bottom: 1; }
+    .next { border-left: outer $primary; background: $surface; padding: 0 1; margin-bottom: 1; }
     .head { margin-bottom: 1; }
     .box { border-left: outer $accent; background: $surface; padding: 0 1; margin-bottom: 1; }
     .-wide #columns { layout: horizontal; }
@@ -242,7 +264,11 @@ class Review(App[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="top"):
-            yield Static(id="integrity")
+            with Horizontal(id="brand"):
+                yield Static(words(("•", "$accent"), ("   ╱\n", "bold $primary"), (" •", "$accent"), (" ╱", "bold $primary")), id="mark")
+                with Vertical():
+                    yield Static(words((self.TITLE or "", "bold")))
+                    yield Static(id="integrity")
             yield Static(id="alarm")
             yield Static(id="told")
             yield Static("Reading the record…", id="headline")
@@ -337,10 +363,15 @@ class Review(App[None]):
         waiting = [p for p in seen["proposals"] if p["state"] == "Waiting"]
         decided = [p for p in seen["proposals"] if p["state"] != "Waiting"]
         home.query_one("#tabs", TabbedContent).get_tab("waiting").label = Content(f"Waiting ({len(waiting)})")
-        put("waiting-note", "Approving an idea installs nothing. Enter opens one." if waiting else "Nothing is waiting. A proposal appears when the same failure shows up in two separate sessions.")
-        put("decided-note", "Enter opens one. An approval can be revoked there." if decided else "You have not decided anything yet.")
-        self.rows("waiting-list", [(p["id"], words((p["title"], "bold"), "\n", (f"{p['short']}\n", "dim"))) for p in waiting])
-        self.rows("decided-list", [(p["id"], words((p["title"], "bold"), f"  {p['state']}\n", (f"{p['short']}\n", "dim"))) for p in decided])
+        put(
+            "waiting-note",
+            "The label says what you would approve. Filled: it is put to use. In brackets: nothing your agent uses changes yet. Enter opens one."
+            if waiting
+            else "Nothing is waiting. A proposal appears when the same failure shows up in two separate sessions.",
+        )
+        put("decided-note", "Enter opens one. It says what is left to do, and an approval can be revoked there." if decided else "You have not decided anything yet.")
+        self.rows("waiting-list", [(p["id"], words(badge(p["kind"]), (f"  {p['kind']['effect']}\n", "dim"), (p["title"], "bold"), "\n", (f"{p['short']}\n", "dim"))) for p in waiting])
+        self.rows("decided-list", [(p["id"], words(badge(p["kind"]), f"  {p['state']}", (f"  {p['kind']['effect']}\n", "dim"), (p["title"], "bold"), "\n", (f"{p['short']}\n", "dim"))) for p in decided])
 
         put("problems-note", seen["chartnote"])
         sessions = data["sessions"][-60:]

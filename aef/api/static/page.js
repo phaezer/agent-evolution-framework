@@ -34,11 +34,28 @@ const proof = (view) => el("div", { className: "proof" }, ...view.proof.map((par
   ...part.texts.map(([className, textContent]) => el("pre", { className, textContent })),
   part.note ? el("figcaption", {}, part.note, part.check ? el("span", { className: part.good ? "" : "mismatch", textContent: part.check }) : null) : null)));
 
+const badge = (kind) => el("span", { className: `kind${kind.live ? " live" : ""}`, textContent: kind.label });
+function next(view) {
+  if (!view.next) return null;
+  const { head, steps, message } = view.next;
+  const node = el("section", { className: "next" }, el("h4", { textContent: head }), el("ol", {}, ...steps.map((textContent) => el("li", { textContent }))));
+  if (message) {
+    const button = el("button", { type: "button", textContent: "Copy message" });
+    const text = el("pre", { textContent: message });
+    button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(message); button.textContent = "Copied"; } catch { getSelection().selectAllChildren(text); button.textContent = "Selected. Copy it with your keyboard"; }
+      setTimeout(() => { button.textContent = "Copy message"; }, 3000);
+    });
+    node.append(el("h4", { textContent: "Message for your agent" }), text, button);
+  }
+  return node;
+}
+
 function card(p, hasKey) {
   const body = el("div", { className: "body" });
   const node = el("details", { className: "card", id: p.id },
-    el("summary", {}, el("h3", { textContent: p.title }), el("span", { className: "state", textContent: p.state }),
-      el("span", { className: "short", textContent: p.short })), body);
+    el("summary", {}, el("span", { className: "what" }, badge(p.kind), el("span", { className: "effect", textContent: p.kind.effect })), el("span", { className: "state", textContent: p.state }),
+      el("h3", { textContent: p.title }), el("span", { className: "short", textContent: p.short })), body);
   node.addEventListener("toggle", async () => {
     if (!node.open || body.childElementCount) return;
     try {
@@ -46,12 +63,12 @@ function card(p, hasKey) {
       const left = el("div", {}, facts(full.view));
       const { actions } = full.view;
       if (actions.length) left.append(el("div", { className: "actions" }, ...actions.map((action) => {
-        const button = el("button", { textContent: action.label, className: action.action === "approve" ? "primary" : "", disabled: !hasKey });
+        const button = el("button", { textContent: action.label, className: action.action === "approve" ? "primary" : "", type: "button", disabled: !hasKey });
         button.addEventListener("click", () => sign(full, action));
         return button;
       })));
       if (actions.length && !hasKey) left.append(el("p", { className: "nothing", textContent: "Make your owner key first, at the top of this page." }));
-      body.replaceChildren(left, proof(full.view));
+      body.replaceChildren(...[next(full.view), left, proof(full.view)].filter(Boolean));
     } catch (error) { body.replaceChildren(el("p", { className: "formerror", textContent: error.message })); }
   });
   return node;

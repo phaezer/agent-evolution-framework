@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from aef import acquire, workshop
+from aef import acquire, view, workshop
 from aef.core.mcp.rules import active_servers, check_permissions, check_registration, check_source
 from aef.demo import PASSPHRASE
 from aef.relay import Relay
@@ -171,6 +171,7 @@ def test_remove_rollback_and_revoke(service: Service, offline: None) -> None:
     approve(service, servers.rollback("words", 1, "The second one was worse"))
     assert servers._active("words")["source"]["code"] == CODE
     gone = servers.remove("words", "Nobody needs it now")
+    assert [view.card(service.proposal(pid))["kind"]["label"] for pid in (second, gone)] == ["MCP server to use", "MCP server to remove"]
     approve(service, gone)
     assert servers.names("pi") == {}
     with pytest.raises(ValueError, match="No approved server"):
