@@ -8,8 +8,8 @@ edit_uri: edit/main/docs/
 theme:
   name: material
   font: false # no fonts from Google
-  icon:
-    logo: material/sync
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
