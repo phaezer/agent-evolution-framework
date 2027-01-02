@@ -18,12 +18,14 @@ In the tables, `?` marks an input that may be left out. `evidence` is a list of 
 
 ## Improvements
 
+The review page calls these proposals ideas. Failures [only you can fix](review.md#yours-to-fix) are refused here.
+
 | Tool | Input | What it returns or does |
 |---|---|---|
 | `propose_improvement` | `signature` | Files the rules' own proposal |
 | `create_improvement_proposal` | `title`, `solution`, `benefit`, `evidence` | Files the agent's proposal |
 | `list_improvement_proposals` | `status?` | Proposals |
-| `prioritize_improvements` | none | Waiting improvements, ranked |
+| `prioritize_improvements` | none | Waiting ideas, ranked |
 | `compare_improvement_versions` | `proposal` | What changed per version |
 | `evaluate_improvement` | `proposal?` | Sessions before and after an approved change. Without an id, the whole report |
 

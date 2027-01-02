@@ -37,7 +37,7 @@ AEF counts sessions, not errors. Ten retries in one session count once. A forked
 ## Confidence and priority
 
 - **Confidence** = sessions / (sessions + 1). With 3 sessions that is 75%. For an unknown message it is multiplied by 0.7. It says how sure AEF is that the problem recurs, not that the suggested cause is right.
-- **Priority** = sessions × reusability × confidence / (complexity + risk). It sorts the waiting improvements. Reusability, complexity and risk are fixed ratings from 1 to 5 for each kind of problem.
+- **Priority** = sessions × reusability × confidence / (complexity + risk). It sorts the waiting ideas. Reusability, complexity and risk are fixed ratings from 1 to 5 for each kind of problem.
 
 ## Limits
 

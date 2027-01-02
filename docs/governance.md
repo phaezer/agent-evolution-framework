@@ -8,10 +8,10 @@ Your agent may read, test and propose. Only you can approve. This page explains 
 |---|---|---|
 | 0 | Reflect, analyse, search, propose, store unreviewed notes | Automatic |
 | 1 | Test drafts and run experiments | Automatic. Skills, servers and methods run in containers without network, except for an MCP server you allowed it for. Comparing settings runs no outside code and needs no container |
-| 2 | Knowledge, merging and removing memories, skills, benchmarks, histories, improvements that need only a skill, a note or a closer look | Your signature |
-| 3 | Settings, MCP servers and their permissions, methods, improvements that need a new program or tool | Your signature |
+| 2 | Knowledge, merging and removing memories, skills, benchmarks, histories, ideas that need only a skill, a note or a closer look | Your signature |
+| 3 | Settings, MCP servers and their permissions, methods, ideas that need a new program or tool | Your signature |
 
-Levels 2 and 3 both need your signature. Level 3 marks changes to what the agent or AEF itself can do, so read those with more care. Approving an improvement only allows work on the idea. An improvement the agent wrote in its own words is always level 3.
+Levels 2 and 3 both need your signature. Level 3 marks changes to what the agent or AEF itself can do, so read those with more care. Approving an idea installs and changes nothing. An idea the agent wrote in its own words is always level 3.
 
 A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve.
 

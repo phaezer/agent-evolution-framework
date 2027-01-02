@@ -68,7 +68,7 @@ Open the address it prints. The demo passphrase is printed too. The demo has a d
     aef ui up
     ```
 
-The page lists the failures that came back and the proposals that wait for you. [Review and approve](review.md) explains what you see there. No recurring failures yet? Then there is nothing to decide. Run `aef ingest` again after more sessions.
+The page lists the failures that came back, those [only you can fix](review.md#yours-to-fix), and the proposals that wait for you. [Review and approve](review.md) explains what you see there. No recurring failures yet? Then there is nothing to decide. Run `aef ingest` again after more sessions.
 
 ## Connect your agent
 
