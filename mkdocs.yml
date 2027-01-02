@@ -73,6 +73,13 @@ markdown_extensions:
   - pymdownx.tabbed:
       alternate_style: true
 
+# In the footer of every page.
+extra:
+  social:
+    - icon: fontawesome/solid/mug-hot
+      link: https://buymeacoffee.com/phaezer
+      name: Buy me a coffee
+
 validation:
   omitted_files: warn
   absolute_links: warn

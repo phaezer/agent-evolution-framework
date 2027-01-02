@@ -52,3 +52,9 @@ AEF stores your data on your computer. Only these things use the internet:
 | Find out whether a new version is better | [Experiments](experiments.md) |
 | Know what AEF protects you from, and what not | [Governance and security](governance.md) |
 | Look up a command or a setting | [Commands](commands.md), [Configuration](configuration.md) |
+
+## Support AEF
+
+If AEF is useful to you, you can [buy me a coffee](https://buymeacoffee.com/phaezer). Click the link or scan the code:
+
+[![QR code for buymeacoffee.com/phaezer](assets/bmc_qr.png){ width="180" }](https://buymeacoffee.com/phaezer)
