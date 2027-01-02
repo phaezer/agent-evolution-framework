@@ -72,6 +72,7 @@ def prepare(folder: Path, admin: str, sessions: Callable[[Path], None] = sample,
     os.environ["AEF_PI_SESSIONS"] = str(files)
     os.environ["AEF_CLAUDE_SESSIONS"] = str(folder / "none")
     os.environ["AEF_OPENCODE_DATA"] = str(folder / "none")
+    os.environ["AEF_COPILOT_CHAT_USER"] = str(folder / "none")
     os.environ["AEF_ADMIN_DSN"] = admin
     name = f"aef_tmp_{secrets.token_hex(5)}"
     service = Service(folder / "home")

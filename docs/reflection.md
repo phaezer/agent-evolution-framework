@@ -4,7 +4,13 @@ Reflection is how AEF turns session logs into named, counted failures. It uses f
 
 ## What counts as evidence
 
-A tool result the host marked as an error, a model call that failed, or a correction you typed. What an agent says about itself is not evidence. Each piece keeps the session file and line, and the page reads that file again to confirm it.
+Three things count:
+
+- a tool result the host marked as an error
+- a model call that failed
+- a correction you typed, such as "that's wrong" or "undo that"
+
+The same call failing three times in a row, unchanged, is recorded as one more failure of its own. What an agent says about itself is not evidence. Each piece keeps the session file and line, and the page reads that file again to confirm it.
 
 ## From error to signature
 
@@ -14,6 +20,8 @@ Some nonzero exits are normal work: a search with no match, a failing test. They
 
 ## The five classes
 
+This table uses the default of two sessions. The setting [`min_tasks`](configuration.md#settings) can raise that number, never lower it.
+
 | Class | When |
 |---|---|
 | Temporary failure | One session, and it recovered or came from the environment |
@@ -22,7 +30,7 @@ Some nonzero exits are normal work: a search with no match, a failing test. They
 | Missing executable capability | Two or more sessions, a command or tool that is not there |
 | Systemic limitation | Two or more sessions, something around the agent: login, network, limits |
 
-AEF counts sessions, not errors. Ten retries in one session count once. A forked or resumed session holds copies of old calls, and AEF recognises those by their ids and does not count them again. The setting [`min_tasks`](configuration.md#settings) can raise the limit of two sessions, never lower it.
+AEF counts sessions, not errors. Ten retries in one session count once. A forked or resumed session holds copies of old calls, and AEF recognises those by their ids and does not count them again.
 
 ## Confidence and priority
 
@@ -32,8 +40,9 @@ AEF counts sessions, not errors. Ten retries in one session count once. A forked
 ## Limits
 
 - Causes are labelled as hypotheses. The rules know the symptom, not the reason.
-- Your corrections count as the same only when the wording matches closely.
-- `evaluate_approach` compares counts from different tasks. It is not a controlled test, and under 5 calls it gives no verdict.
+- AEF recognises a correction only when it starts with one of a fixed set of English phrases.
+- Two corrections count as the same only when their first 12 words match.
+- `evaluate_approach` compares counts from different tasks. It is not a controlled test, and it gives no verdict unless each side has at least 5 calls.
 
 ## Where the ideas come from
 

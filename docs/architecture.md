@@ -31,10 +31,11 @@ flowchart LR
 | Memory | `aef/core/memory` | Embeddings, duplicates, contradictions, schema |
 | Evaluation | `aef/core/evaluation` | Measure sessions, judge experiments by fixed rules, replay settings |
 | Governance | `aef/core/governance` | Owner key, signed decisions, allowed moves |
-| Service | `aef/service.py` | The only part that touches the database and git |
+| Service | `aef/service.py`, `aef/skills.py` | The one entry point for every surface. It checks signatures and reads and writes the stored data. Skills, MCP servers, experiments and methods are parts of it |
 | MCP servers | `aef/acquire.py`, `aef/workshop.py`, `aef/servers.py`, `aef/relay.py` | Find, build and test, sign, and stand guard while one runs |
 | Methods | `aef/core/meta`, `aef/methods.py`, `aef/runner.py` | Questions from past sessions, judging, and running replaceable choices in containers |
 | Experiments | `aef/experiments.py` | Run, archive and promote candidates |
+| Database | `aef/database.py`, `aef/container.py` | Logins, tables and permissions, and the Docker container |
 | Git record | `aef/repository.py` | A branch per proposal and per experiment, signed decisions on `main` |
 | Surfaces | `aef/mcp`, `aef/api`, `aef/tui.py`, `aef/cli.py` | Agent, page, terminal view, commands |
 | Shared wording | `aef/view.py` | What the page and the terminal view say, so they cannot differ |
@@ -62,4 +63,4 @@ sequenceDiagram
 
 - **Trust is computed, not stored.** The database has no `approved` column. Status comes from replaying signed decisions on every read, so editing the database cannot approve anything.
 - **Effects follow from decisions.** Approved knowledge, hidden memories and settings are all worked out from the signed chain. Revoking a decision undoes its effect.
-- **Rules, not a model, decide.** A model may add notes and proposals in its own words. Those are labelled and never enter a prompt by themselves.
+- **Rules, not a model, decide.** A model may add notes and proposals in its own words. Those are labelled, and AEF never adds them to a prompt unless you approved them.

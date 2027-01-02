@@ -13,7 +13,7 @@ Without an approved method, AEF uses its built-in way.
 
 ## From idea to use
 
-1. You or the agent propose a **history**: all your sessions older than a day. You sign it. No method is judged before that, and each one is judged on the same sessions.
+1. You or the agent propose a **history**: all your recorded sessions older than a day, at least 10. You sign it. No method is judged before that, and each one is judged on the same sessions.
 2. Each candidate answers the same question for every past session, as if it had just started. What then really happened is the judge.
 3. A winner can be promoted: proposed exactly as it was tried. You see its code and numbers, and approve or reject it.
 
@@ -39,7 +39,7 @@ def choose(case):
 
 | Part of the question | Holds |
 |---|---|
-| `case` | `now`, `host`, `limit`, `min_score`, `prompt`, `problems`, `past`. For `gaps`, `prompt` and `past` are empty |
+| `case` | `now`, `host`, `limit`, `min_score`, `prompt`, `problems`, `past`. For `gaps`, `prompt` and `past` are empty and `limit` is 3 |
 | Each of `case["problems"]` | `signature`, `title`, `lesson`, `sessions`, `times`, `recovered`, `last_seen`, `commands`. For `recall` also `similarity` |
 | Each of `case["past"]` | `started_at`, `host`, `similarity`, `failures` |
 
@@ -57,4 +57,4 @@ Only the Python standard library is available.
 - **Write notes.** It returns names of failures already on record. Anything else is dropped, and the wording stays fixed. Knowledge you approved is always shown first.
 - **See the answer.** Questions are sent one at a time, without what happened next.
 - **Get around you.** Signing, permissions, the audit trail and the judging rules cannot be replaced by a method.
-- **Block your work.** After 2.5 seconds, or when Docker is off, the built-in way steps in. Results then shows why.
+- **Block your work.** After 2.5 seconds, or when Docker is off, the built-in way steps in. The **Results** section of the review page then shows why.

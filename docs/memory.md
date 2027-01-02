@@ -1,6 +1,6 @@
 # Memory
 
-AEF remembers four kinds of things. Only facts you approved count as trusted.
+AEF keeps four categories of memory. Only facts you approved count as trusted.
 
 | Category | Holds | Trusted |
 |---|---|---|
@@ -13,14 +13,14 @@ Every memory keeps who wrote it (`rules`, `agent` or `host`), evidence ids and c
 
 ## How memories are used
 
-- **Search** (`search_experiences`, `aef search`) uses meaning plus filters for category, host and signature. It returns notes the agent wrote too, marked `trusted: false`.
-- **Recall** runs before a task by itself, so it is strict. It returns only signed knowledge and fixed sentences about problems that recur. Log text and agent-written text never get in. When nothing fits well enough, it returns nothing. The [settings](configuration.md#settings) `recall_min_score` and `recall_limit` control this, and an approved [method](methods.md) can choose which problems to warn about.
+- **Search** (`search_experiences`, `aef search`) uses meaning plus filters for category, host and signature. It also returns notes the agent wrote, marked `trusted: false`. Matches that score below `recall_min_score` are left out.
+- **Recall** runs in Pi each time you send a prompt, without anyone asking for it, so it is strict. It returns only knowledge you signed and fixed sentences about problems that recur. Log text and unsigned text from the agent are never included. It returns nothing when no memory fits well enough, or when the prompt is shorter than 12 characters. The [settings](configuration.md#settings) `recall_min_score` and `recall_limit` control this, and an approved [method](methods.md) can choose which problems to warn about.
 
 ## Keeping it clean
 
-The tool `identify_contradictions` lists two kinds of pairs: those that say the same (similarity 0.92 or more), and those that may disagree (0.6 or more, with a negation or an opposite word). It only lists them.
+The tool `identify_contradictions` compares the agent's notes and approved knowledge. It lists two kinds of pairs: those that say the same (similarity 0.92 or more), and those that may disagree (0.6 or more, with a negation or an opposite word). It changes nothing.
 
-Merging and removing memories are proposals. After you approve one, the old memories are hidden, not deleted, so revoking brings them back.
+Merging and removing memories are proposals. After you approve one, the old memories are hidden, not deleted, so revoking brings them back. A merge also adds its new statement as approved knowledge.
 
 ## Database tables
 

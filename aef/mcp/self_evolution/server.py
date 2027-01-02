@@ -44,7 +44,7 @@ class TestCall(BaseModel):
 
 Calls = Annotated[list[TestCall], Field(min_length=1, max_length=10, description="Calls that prove the server works. They run in a container with empty folders and placeholder secrets")]
 ServerName = Annotated[str, Field(description="Short name: lowercase letters, numbers and hyphens", max_length=40)]
-Hosts = Annotated[list[Literal["pi", "claude-code", "opencode"]], Field(min_length=1)]
+Hosts = Annotated[list[Literal["pi", "claude-code", "opencode", "github-copilot-chat"]], Field(min_length=1)]
 
 
 class SkillTest(BaseModel):
@@ -289,7 +289,7 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
     @_explained
     def propose_mcp_registration(name: ServerName, reason: Reason, hosts: Hosts, evidence: Related = None) -> dict[str, Any]:
         """Ask the owner to put the tested server in use, exactly as it was tested."""
-        return waiting(service.servers.propose_registration(name, reason, list(hosts), evidence), f". After approval Pi has it at the user's next message as aef-{name}, without a restart. Claude Code and OpenCode have it in their next session")
+        return waiting(service.servers.propose_registration(name, reason, list(hosts), evidence), f". After approval Pi has it at the user's next message as aef-{name}, without a restart. Claude Code, OpenCode and GitHub Copilot Chat have it in their next session")
 
     @server.tool()
     @_explained

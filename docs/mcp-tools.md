@@ -14,7 +14,7 @@ In the tables, `?` marks an input that may be left out. `evidence` is a list of 
 | `identify_capability_gap` | none | Failures in two or more sessions |
 | `review_past_failures` | `signature?`, `limit?` | Evidence with file and line |
 | `identify_reusable_knowledge` | none | Failed calls with the changed call that worked |
-| `evaluate_approach` | `first`, `second` | Observed failure rates |
+| `evaluate_approach` | `first`, `second` (programs or tools, such as `grep` and `rg`) | Observed failure rates and speed |
 
 ## Improvements
 
@@ -25,7 +25,7 @@ In the tables, `?` marks an input that may be left out. `evidence` is a list of 
 | `list_improvement_proposals` | `status?` | Proposals |
 | `prioritize_improvements` | none | Waiting improvements, ranked |
 | `compare_improvement_versions` | `proposal` | What changed per version |
-| `evaluate_improvement` | `proposal?` | Sessions before and after an approved change |
+| `evaluate_improvement` | `proposal?` | Sessions before and after an approved change. Without an id, the whole report |
 
 ## Memory
 
@@ -59,9 +59,9 @@ In the tables, `?` marks an input that may be left out. `evidence` is a list of 
 | `discover_mcp` | `query` | Servers in the public registry |
 | `evaluate_mcp` | `registry`, `identifier`, `version?` | Facts, concerns and known holes |
 | `propose_mcp_installation` | `name`, `registry`, `identifier`, `calls`, `reason`, `alternatives`, `version?`, `permissions?`, `arguments?`, `evidence?` | Files a proposal |
-| `create_mcp_server` | `name`, `code`, `calls`, `why_not_existing`, `requirements?`, `permissions?`, `arguments?` | Keeps a draft |
-| `test_mcp_server` | `name`, `calls?` | Starts a test, or returns its result. `calls` corrects wrong test calls |
-| `propose_mcp_registration` | `name`, `reason`, `hosts`, `evidence?` | Files a proposal |
+| `create_mcp_server` | `name`, `code`, `calls`, `why_not_existing`, `requirements?`, `permissions?`, `arguments?` | Keeps a draft. Refused until `discover_mcp` has been used once |
+| `test_mcp_server` | `name`, `calls?` | Starts a test and waits up to 45 seconds for the result. If it says `running`, call it again. `calls` corrects wrong test calls |
+| `propose_mcp_registration` | `name`, `reason`, `hosts` (`pi`, `claude-code`, `opencode`, `github-copilot-chat`), `evidence?` | Files a proposal |
 | `remove_mcp` | `name`, `reason` | Files a proposal |
 
 ## Experiments and methods
@@ -69,9 +69,9 @@ In the tables, `?` marks an input that may be left out. `evidence` is a list of 
 | Tool | Input | What it returns or does |
 |---|---|---|
 | `propose_benchmark` | `skill`, `tests`, `reason` | Files a proposal |
-| `compare_skill_candidates` | `skill`, `candidates`, `model`, `repeats?` | Starts an experiment, costs model usage |
+| `compare_skill_candidates` | `skill`, `candidates`, `model`, `repeats?` (1 to 5) | Starts an experiment, costs model usage. Read the result with `list_experiments` |
 | `compare_settings` | `candidates` | The result of replaying past sessions, free |
 | `propose_history` | `reason` | Files a proposal |
 | `compare_methods` | `slot`, `candidates` | The result of trying methods in containers, free |
-| `list_experiments` | `experiment?` | Finished experiments, or one in full |
-| `promote_candidate` | `experiment`, `candidate`, `reason`, `evidence?` | Files a proposal |
+| `list_experiments` | `experiment?` | Finished experiments and whether a test is running, or one experiment in full |
+| `promote_candidate` | `experiment`, `candidate`, `reason`, `evidence?` | Files a proposal. A new skill needs `evidence` |

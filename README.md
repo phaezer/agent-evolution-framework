@@ -1,12 +1,12 @@
 # Agent Evolution Framework (AEF)
 
-AEF reads what your coding agent really did and finds the failures that keep coming back, each with the log lines that prove it. It proposes a fix only when the same failure shows up in two or more separate sessions, and only you can approve one.
+AEF reads what your coding agent really did and finds the failures that keep coming back, each with the log lines that prove it. It proposes a fix only when the same failure shows up in two or more separate sessions, and only you can approve a proposal.
 
-It reads Pi, Claude Code, OpenCode and GitHub Copilot Chat sessions from VS Code. Nothing is installed, changed or approved for you, and your data stays on this machine.
+It reads the sessions of Pi, Claude Code, OpenCode, and GitHub Copilot Chat in VS Code. No skill, tool or setting changes without your approval. Your session data is stored on this machine. [How it works](https://phaezer.github.io/agent-evolution-framework/#how-it-works) lists what uses the internet.
 
 ## Start
 
-You need Docker and git, on macOS or Linux. Install AEF in one of these ways:
+You need Docker and git, on macOS or Linux. Run **one** of these commands to install AEF:
 
 ```bash
 brew install phaezer/tap/agent-evolution-framework
@@ -34,7 +34,7 @@ To connect Pi: `pi install "$(aef extension)"`. For Claude Code, OpenCode, GitHu
 - Back up the Docker volume `aef_data` and the folder `~/.aef` together. One is no use without the other.
 - AEF sees failures the host recorded. A failed command hidden by `; true` or `|| echo` counts as a success.
 - Secrets are removed before anything is stored, by pattern. An unusual secret format can slip through, so treat `~/.aef` as private.
-- An agent running as your own user can delete or break this data. It cannot forge your approval, and `aef verify` shows changes. [Governance and security](https://phaezer.github.io/agent-evolution-framework/governance/) lists the limits.
+- An agent running as your own user can delete or break this data. It cannot approve anything without your passphrase or passkey, and `aef verify` reports altered records. [Governance and security](https://phaezer.github.io/agent-evolution-framework/governance/) lists the limits.
 
 ## Documentation
 
