@@ -44,6 +44,8 @@ An idea names a problem and a possible fix. AEF does not start the work by itsel
 | A missing tool | Your agent, with the message shown. It looks for a replacement or an MCP server |
 | A login, a model, credit, the network or access rights | You, outside AEF. There is nothing more to approve |
 
+In your agent, [`/aef todo`](getting-started.md#carry-out-what-you-approved) lists these ideas and sends the message for you.
+
 Your agent needs AEF's [MCP tools](mcp-tools.md) for this. In the terminal view, `c` copies the message. `aef approve <id>` prints the same steps.
 
 To see whether a fix worked, look at **Failures by session** on the page later. The problem should stop showing up.

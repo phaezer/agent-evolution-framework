@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from datetime import datetime
 from typing import Any
 
@@ -60,6 +61,11 @@ VERBS = {
 MEMORY = {"experience": "Experiences", "capability": "Recurring problems", "skill": "Skills found", "knowledge": "Approved knowledge"}
 
 
+def safe(text: object) -> str:
+    """Recorded text is untrusted. Characters that could steer the terminal or hide something are shown by their number."""
+    return "".join(f"<U+{ord(c):04X}>" if unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs", "Zl", "Zp") and c != "\n" else c for c in str(text).replace("\r\n", "\n").expandtabs(4))
+
+
 def many(n: int, one: str) -> str:
     return f"{n} {one}{'' if n == 1 else 's'}"
 
@@ -76,6 +82,34 @@ def _capital(text: str) -> str:
 
 def _lower(text: str) -> str:
     return text[:1].lower() + text[1:]
+
+
+def todo(items: list[dict[str, Any]]) -> dict[str, Any]:
+    """The words for service.todo(): what an agent can do after an approval, and how many ideas only the owner can carry out."""
+    agent = []
+    for p in items:
+        after = following(p)
+        if after and after["message"]:
+            agent.append({
+                "id": p["id"],
+                "label": kind(p)["label"],
+                "title": safe(p["title"]),
+                "facts": [[name, safe(value)] for name, value in _facts(p) if value],
+                "filed": [f"{kind(q)['label']} {q['id']}, {_lower(_state(q))}: {safe(q['title'])}" for q in p["filed"]],
+                "steps": [safe(step).replace("the message below", "this message") for step in after["steps"]],
+                "message": safe(after["message"]),
+            })  # fmt: skip
+    agent.sort(key=lambda a: bool(a["filed"]))
+    return {"agent": agent, "owner": len(items) - len(agent)}
+
+
+def todo_text(item: dict[str, Any]) -> str:
+    """One of them as plain text."""
+    lines = [f"{item['label']}: {item['title']}", f"Approved, {item['id']}", ""]
+    lines += [f"{name}: {value}" for name, value in item["facts"]]
+    if item["filed"]:
+        lines += ["", "Already filed for the same failures:", *(f"- {filed}" for filed in item["filed"])]
+    return "\n".join([*lines, "", "What happens next:", *(f"{n}. {step}" for n, step in enumerate(item["steps"], 1)), "", "Message for the agent:", item["message"]])
 
 
 def _call(call: dict[str, Any]) -> str:

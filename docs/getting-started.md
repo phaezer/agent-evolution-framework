@@ -146,6 +146,21 @@ Then start a new session in that agent. Several agents fit in one command: `aef 
 - **Approving stays with you.** `/aef approve` does not approve: AEF takes your passphrase only in a real terminal or on the review page. Never type it into a chat.
 - **Your own files are safe.** If you already have an `aef` skill or command, AEF leaves it alone and says so.
 
+### Carry out what you approved
+
+Approving an idea changes nothing by itself. `/aef todo` lists what you approved and your agent can now do:
+
+- **Ideas** whose fix an agent can make.
+- **MCP servers** you allowed it to test.
+- **Tests for a skill** that no version was compared on yet.
+
+Choose one to see a summary and the exact message for the agent. AEF asks whether to send it to the agent you are in. Nothing is sent or changed without your yes. What the agent makes comes back as a new proposal for you to approve.
+
+- **In Pi** you choose from a list with the arrow keys. If the agent is busy, it gets the message when it is done.
+- **In the others** the agent shows the list and asks you in the chat.
+- Approved skills and servers in use are not listed, because nothing is left to do. Ideas only you can carry out, such as logging in, are counted but not listed. Their steps are on the [review page](review.md#after-you-approve-an-idea).
+- An idea stays listed after a fix is filed, with a note, because AEF cannot know whether that fix covers it. Revoke the idea to take it off the list.
+
 ## Back up, update, remove
 
 **Back up** both of these together. One is no use without the other.

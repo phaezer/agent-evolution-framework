@@ -41,6 +41,22 @@ def _show(value: Any) -> None:
     print(json.dumps(value, indent=2, ensure_ascii=False, default=str))
 
 
+def _todo(found: dict[str, Any], only: str | None, as_json: bool) -> None:
+    items = [item for item in found["agent"] if only in (None, item["id"])]
+    if only and not items:
+        raise ValueError(f"{only} has no message for an agent. List what has one: aef todo")
+    if as_json:
+        _show(items[0] if only else found)
+    elif only:
+        print(view.todo_text(items[0]))
+    else:
+        for item in items:
+            print(f"{item['id']}  {item['label']:<26} {item['title']}{'  (a fix was filed)' if item['filed'] else ''}")
+        print("Show one with its message: aef todo <id>" if items else "No approved change waits for your agent.")
+        if found["owner"]:
+            print(f"{view.many(found['owner'], 'approved idea')} only you can carry out. The steps are on the review page: aef ui up")
+
+
 def _serve(service: Service, port: int) -> None:
     import uvicorn
 
@@ -82,6 +98,9 @@ def parser() -> argparse.ArgumentParser:
     proposals.add_argument("--json", action="store_true")
     show = sub.add_parser("show", help="show one proposal with its proof")
     show.add_argument("id")
+    todo = sub.add_parser("todo", help="approved ideas, servers and skill tests that wait for your agent, with the message for it")
+    todo.add_argument("id", nargs="?")
+    todo.add_argument("--json", action="store_true")
     for name in ("approve", "reject", "revoke"):
         decide = sub.add_parser(name, help=f"{name} a proposal (asks for your passphrase)")
         decide.add_argument("id")
@@ -376,6 +395,8 @@ def run(args: argparse.Namespace, service: Service) -> int:
                 print(f"{p['id']}  {p['status']:<9} {view.kind(p)['label']:<26} {p['title']}")
         case "show":
             _show(service.proposal(args.id))
+        case "todo":
+            _todo(view.todo(service.todo()), args.id, args.json)
         case "approve" | "reject" | "revoke":
             item = service.proposal(args.id)
             print(json.dumps({k: v for k, v in item.items() if k not in ("proof", "remembered")}, indent=2, ensure_ascii=False))

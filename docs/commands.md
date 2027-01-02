@@ -34,6 +34,7 @@
 |---|---|
 | `aef proposals` | List proposals |
 | `aef show <id>` | One proposal with its proof |
+| `aef todo [id]` | Approved ideas, servers and skill tests that wait for your agent. With an id, a summary and the message for the agent. In your agent, [`/aef todo`](getting-started.md#carry-out-what-you-approved) can send it |
 | `aef approve <id>`, `aef reject <id>`, `aef revoke <id>` | Decide. Asks for your passphrase |
 | `aef config` | Show the settings. `aef config name=value` changes one and asks for your passphrase |
 | `aef verify` | Check that nothing was altered |

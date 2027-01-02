@@ -623,6 +623,21 @@ class Service:
                 result.append(item)
         return sorted(result, key=lambda p: (p["status"] != "proposed", -(p["priority"] or 0), p["id"]))
 
+    def todo(self) -> list[dict[str, Any]]:
+        """Approved ideas, server tests and skill tests that still wait for someone to act. `filed` names what was proposed since for the same failures."""
+        known = self.proposals()
+        tested = {p.get("install") for p in known if p["kind"] == "mcp"}
+        compared = {x["benchmark"]["proposal"] for x in self.experiments.list(1000) if x.get("benchmark")}
+        benchmarks = {b["proposal"] for b in self.experiments.benchmarks()} - compared
+        found = []
+        for p in known:
+            waits = {"improvement": True, "mcp-install": p["id"] not in tested, "benchmark": p["id"] in benchmarks}
+            if p["status"] != "approved" or not waits.get(p["kind"]):
+                continue
+            fixes = [q for q in known if q["kind"] in ("skill", "knowledge", "mcp-install", "mcp") and q["status"] in ("proposed", "approved") and set(q["evidence"]) & set(p["evidence"])]
+            found.append(p | {"filed": fixes if p["kind"] == "improvement" else []})
+        return found
+
     def proposal(self, proposal_id: str) -> dict[str, Any]:
         item = next((p for p in self.proposals() if p["id"] == proposal_id), None)
         if item is None:

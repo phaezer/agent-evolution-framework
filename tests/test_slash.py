@@ -76,4 +76,4 @@ def test_the_text_names_real_commands_and_only_the_user_starts_it() -> None:
 
 def test_nothing_that_decides_or_costs_money_is_allowed_beforehand() -> None:
     allowed = set(re.findall(r"Bash\(aef ([^)*]+?) \*\)", yaml.safe_load(slash.SOURCE.read_text().split("---")[1])["allowed-tools"]))
-    assert allowed == {"ingest", "problems", "proposals", "show", "search", "report", "verify", "ui up", "ui down", "--help"}
+    assert allowed == {"ingest", "problems", "proposals", "show", "todo", "search", "report", "verify", "ui up", "ui down", "--help"}

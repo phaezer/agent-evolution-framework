@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import unicodedata
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any, ClassVar
@@ -22,15 +21,11 @@ from aef import view
 from aef.core.governance.decisions import IntegrityError
 from aef.core.governance.keys import WrongPassphrase
 from aef.service import Service
+from aef.view import safe
 
 ERRORS = (WrongPassphrase, IntegrityError, ValueError, RuntimeError, OSError, psycopg.Error)
 TABS = {"waiting": "Waiting", "decided": "Decided", "problems": "Problems", "use": "In use", "results": "Results", "activity": "Activity", "key": "Your key"}
 THEME = Theme(name="aef", primary="#2dd4bf", accent="#f59e0b", error="#f87171", warning="#fbb040", background="#0c0e11", surface="#171b1f", panel="#22282d", foreground="#e8ebed", dark=True)
-
-
-def safe(text: object) -> str:
-    """Recorded text is untrusted. Characters that could steer the terminal or hide something are shown by their number."""
-    return "".join(f"<U+{ord(c):04X}>" if unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs", "Zl", "Zp") and c != "\n" else c for c in str(text).replace("\r\n", "\n").expandtabs(4))
 
 
 def words(*parts: str | tuple[str, str]) -> Content:

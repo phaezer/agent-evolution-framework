@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from aef import view
+from aef import cli, view
 from aef.core.reflection import engine
 from aef.demo import PASSPHRASE
 from aef.service import Service
@@ -58,3 +58,30 @@ def test_a_real_idea_from_waiting_to_approved(service: Service) -> None:
 
 def test_the_page_has_the_logo_of_the_documentation() -> None:
     assert (ROOT / "aef/api/static/logo.svg").read_bytes() == (ROOT / "docs/assets/logo.svg").read_bytes()
+
+
+def test_what_waits_for_an_agent(service: Service, capsys: pytest.CaptureFixture[str]) -> None:
+    assert service.todo() == []
+    for p in service.proposals("proposed"):
+        service.decide(p["id"], "approve", PASSPHRASE, p["content_hash"])
+    found = view.todo(service.todo())["agent"]
+    assert {item["id"] for item in found} == {p["id"] for p in service.proposals("approved")}
+    pandoc = next(item for item in found if "pandoc" in item["title"])
+    assert pandoc["label"] == "Idea" and pandoc["id"] in pandoc["message"] and not pandoc["filed"]
+
+    evidence = [e["id"] for e in service.past_failures("missing-command:pandoc")]
+    fact = service.propose_knowledge("Word files", "python-docx makes them here.", evidence)
+    found = view.todo(service.todo())["agent"]
+    assert found[-1]["id"] == pandoc["id"] and fact in found[-1]["filed"][0]
+
+    assert cli.run(cli.parser().parse_args(["todo", pandoc["id"]]), service) == 0
+    shown = capsys.readouterr().out
+    assert pandoc["message"] in shown and "Already filed" in shown
+    with pytest.raises(ValueError, match="no message for an agent"):
+        cli.run(cli.parser().parse_args(["todo", fact]), service)
+    service.decide(pandoc["id"], "revoke", PASSPHRASE, service.proposal(pandoc["id"])["content_hash"])
+    assert pandoc["id"] not in {p["id"] for p in service.todo()}
+
+
+def test_what_only_the_owner_can_do_is_counted_and_not_sent() -> None:
+    assert view.todo([idea("model-login") | {"filed": []}]) == {"agent": [], "owner": 1}
