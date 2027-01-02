@@ -54,7 +54,8 @@ function split(line: string): string[] {
 type Todo = { id: string; label: string; title: string; facts: [string, string][]; filed: string[]; steps: string[]; message: string };
 
 // A list to choose from below a text. The text scrolls, so that all of it can be read in a small window before the answer.
-function choose(ctx: ExtensionCommandContext, title: string, body: [string, string][], question: string, items: SelectItem[]): Promise<string | undefined> {
+// pi-lens-ignore: high-fan-out, long-parameter-list -- one dialog drawn in one place
+async function choose(ctx: ExtensionCommandContext, title: string, body: [string, string][], question: string, items: SelectItem[]): Promise<string | undefined> {
   if (ctx.mode !== "tui") {
     const label = (item: SelectItem) => (item.description ? `${item.label}  ${item.description}` : item.label);
     return ctx.ui.select([title, ...body.map(([name, text]) => `${name}\n${text}`), question].filter(Boolean).join("\n\n"), items.map(label)).then((picked) => items.find((item) => label(item) === picked)?.value);
@@ -91,10 +92,16 @@ function choose(ctx: ExtensionCommandContext, title: string, body: [string, stri
 }
 
 // "/aef todo": pick something the owner approved, read it, and hand its message to this agent. Nothing is sent without a yes.
+// pi-lens-ignore: high-complexity -- it reads top to bottom as one flow, and splitting it would hide the order
 async function todo(pi: ExtensionAPI, ctx: ExtensionCommandContext, only?: string) {
   const done = await pi.exec(program, ["todo", "--json"], { timeout: 30000 });
   if (done.code !== 0) return ctx.ui.notify(done.stderr.trim() || "AEF could not read what you approved.", "error");
-  const agent: Todo[] = JSON.parse(done.stdout);
+  let agent: Todo[];
+  try {
+    agent = JSON.parse(done.stdout);
+  } catch {
+    return ctx.ui.notify("AEF gave an answer that could not be read. Run `aef todo` in a terminal.", "error");
+  }
   if (!agent.length) return ctx.ui.notify("No approved change waits for this agent.", "info");
   if (only && !agent.some((item) => item.id === only)) return ctx.ui.notify(`${only} has no message for an agent. /aef todo lists what has one.`, "warning");
   for (;;) {
@@ -122,15 +129,18 @@ async function todo(pi: ExtensionAPI, ctx: ExtensionCommandContext, only?: strin
   }
 }
 
+// pi-lens-ignore: high-complexity, high-fan-out -- it reads top to bottom as one flow, and splitting it would hide the order
 function slash(pi: ExtensionAPI) {
   let known: Promise<string[]> | undefined;
   const commands = () => (known ??= pi.exec(program, ["--help"], { timeout: 10000 }).then((help) => help.stdout.match(/\{([\w,-]+)\}/)?.[1].split(",") ?? [], () => []));
   pi.registerCommand("aef", {
     description: "Run an aef command, such as /aef ingest, or ask in plain words",
     getArgumentCompletions: async (prefix) => {
+      // pi-lens-ignore: no-await-expression-member -- the parentheses are on purpose, the list is used once
       const fitting = (await commands()).filter((name) => name.startsWith(prefix));
       return fitting.length ? fitting.map((name) => ({ value: name, label: name })) : null;
     },
+    // pi-lens-ignore: high-fan-out -- it reads top to bottom as one flow, and splitting it would hide the order
     handler: async (args, ctx) => {
       const line = args.trim();
       const words = split(line);
@@ -139,6 +149,7 @@ function slash(pi: ExtensionAPI) {
         return;
       }
       if (words[0] === "todo" && words.length < 3 && !words[1]?.startsWith("-") && ctx.hasUI) return todo(pi, ctx, words[1]);
+      // pi-lens-ignore: no-await-expression-member -- the parentheses are on purpose, the list is used once
       if (words.length && (await commands()).includes(words[0])) {
         ctx.ui.setStatus("aef", `aef ${words[0]} is running`);
         const done = await pi.exec(program, words).finally(() => ctx.ui.setStatus("aef", undefined));
@@ -158,6 +169,7 @@ function slash(pi: ExtensionAPI) {
   });
 }
 
+// pi-lens-ignore: high-complexity, high-fan-out -- Pi wants everything registered in this one function
 export default function (pi: ExtensionAPI) {
   slash(pi);
   const shown = adapted() ? {} : ({ exposure: "direct" } as const);
@@ -166,9 +178,11 @@ export default function (pi: ExtensionAPI) {
 
   // Only servers the owner signed. `aef server run` checks the signature again when one starts and on every call.
   const servers = new Map<string, string>();
+  // pi-lens-ignore: mixed-async-styles -- a failed command is an answer here, not an error
   const refresh = async () => {
     const found = await pi.exec(program, ["server", "names", "--host", "pi"], { timeout: 5000 }).catch(() => undefined);
     if (found?.code !== 0) return;
+    // pi-lens-ignore: ts-redundant-filter-map -- a few short lines, and this says what it does
     const now = new Map(found.stdout.split("\n").filter(Boolean).map((line) => line.split(" ") as [string, string]));
     for (const [name, version] of servers) {
       if (now.get(name) === version) continue;
@@ -184,11 +198,13 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", refresh);
 
   // Only skills whose files are exactly what the owner signed. No answer means no skills.
+  // pi-lens-ignore: mixed-async-styles -- a failed command is an answer here, not an error
   pi.on("resources_discover", async () => {
     const found = await pi.exec(program, ["skill", "paths"], { timeout: 5000 }).catch(() => undefined);
     return { skillPaths: found?.code === 0 ? found.stdout.split("\n").filter(Boolean) : [] };
   });
 
+  // pi-lens-ignore: mixed-async-styles -- a failed command is an answer here, not an error
   pi.on("before_agent_start", async (event) => {
     // Memory is a help, never a blocker: a failure or a slow answer leaves the prompt as it was.
     // A run that an extension's own message starts has no prompt.
@@ -206,6 +222,7 @@ export default function (pi: ExtensionAPI) {
     return notes ? { systemPrompt, message: { customType: "aef-notes", content: notes, display: true } } : { systemPrompt };
   });
 
+  // pi-lens-ignore: mixed-async-styles -- a failed command is an answer here, not an error
   pi.on("agent_settled", async (_event, ctx) => {
     const file = ctx.sessionManager.getSessionFile();
     if (!file) return;

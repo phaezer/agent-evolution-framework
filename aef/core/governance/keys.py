@@ -74,18 +74,21 @@ class OwnerKey:
         salt, nonce = os.urandom(16), os.urandom(12)
         sealed = _wrap(passphrase, salt).encrypt(nonce, json.dumps([_b64(private.private_bytes_raw()), db_password]).encode(), None)
         data = {"public": _b64(private.public_key().public_bytes_raw()), "salt": _b64(salt), "nonce": _b64(nonce), "sealed": _b64(sealed), "created": datetime.now(UTC).isoformat(timespec="seconds")}
+        # pi-lens-ignore: python-path-traversal -- the owner key at its fixed place, and it must not exist yet
         handle = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(handle, "w") as file:
             json.dump(data, file, indent=2)
         return db_password
 
     def _data(self) -> dict[str, Any]:
+        # pi-lens-ignore: unchecked-throwing-call-python -- without a readable key nothing may go on
         return json.loads(self.path.read_text())
 
     def _write(self, data: dict[str, Any]) -> None:
         """Replace the file in one step, so a crash never leaves half a key."""
         new = self.path.with_suffix(".new")
         new.unlink(missing_ok=True)
+        # pi-lens-ignore: python-path-traversal -- a fixed name beside the owner key
         with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
             json.dump(data, file, indent=2)
             file.flush()
@@ -105,12 +108,14 @@ class OwnerKey:
             opened = cipher.decrypt(base64.b64decode(box["nonce"]), base64.b64decode(box["sealed"]), bound)
         except InvalidTag:
             raise WrongPassphrase(f"That {'passkey' if bound else 'passphrase'} does not open the owner key.") from None
+        # pi-lens-ignore: unchecked-throwing-call-python -- this was decrypted and verified just above, and AEF wrote it
         private = Ed25519PrivateKey.from_private_bytes(base64.b64decode(json.loads(opened)[0]))
         if _b64(private.public_key().public_bytes_raw()) != data["public"]:
             raise WrongPassphrase("The key file was altered: its two halves do not belong together.")
         return opened
 
     def unlock(self, unlock: Unlock) -> tuple[Ed25519PrivateKey, str]:
+        # pi-lens-ignore: unchecked-throwing-call-python -- this was decrypted and verified, and AEF wrote it
         seed, db_password = json.loads(self._open(unlock))
         return Ed25519PrivateKey.from_private_bytes(base64.b64decode(seed)), db_password
 

@@ -70,6 +70,7 @@ def test_five_classes(signature, family, tasks, recovered, expected):
 def test_planted_gap_is_found_and_has_every_field(tmp_path):
     sample(tmp_path)
     sessions = load(tmp_path)
+    # pi-lens-ignore: python-cross-language-method -- a function of AEF
     history = [e for s in sessions for e in engine.collect(s)]
     recurring = [p["signature"] for p in engine.find_problems(history) if p["recurring"]]
     assert recurring == ["missing-command:pandoc", "edit-mismatch:edit"]
@@ -81,6 +82,7 @@ def test_planted_gap_is_found_and_has_every_field(tmp_path):
 def test_reflection_is_byte_identical_in_any_order(tmp_path):
     sample(tmp_path)
     sessions = load(tmp_path)
+    # pi-lens-ignore: python-cross-language-method -- a function of AEF
     history = [e for s in sessions for e in engine.collect(s)]
     first = canonical([engine.reflect(s, history) for s in sessions])
     for seed in range(20):
@@ -91,6 +93,7 @@ def test_reflection_is_byte_identical_in_any_order(tmp_path):
 
 def test_many_failures_in_one_session_stay_one_off(tmp_path):
     write_session(tmp_path, "only", "Convert it", [fail("pandoc a.md", "zsh: command not found: pandoc", 127)] * 8)
+    # pi-lens-ignore: python-cross-language-method -- a function of AEF
     problems = engine.find_problems(engine.collect(load(tmp_path)[0]))
     assert {p["signature"] for p in problems} == {"missing-command:pandoc", "blind-retry:pandoc"}
     assert not any(p["recurring"] for p in problems)
@@ -102,6 +105,7 @@ def test_a_forked_session_does_not_count_twice(tmp_path):
     steps = [fail("pandoc a.md", "zsh: command not found: pandoc", 127)]
     write_session(tmp_path, "first", "Convert it", steps, 1)
     write_session(tmp_path, "fork", "Convert it", steps, 2, call_prefix="first")
+    # pi-lens-ignore: python-cross-language-method -- a function of AEF
     evidence = [e for s in load(tmp_path) for e in engine.collect(s)]
     assert len(evidence) == 2 and len({e.id for e in evidence}) == 1
     assert not any(p["recurring"] for p in engine.find_problems(evidence))
@@ -110,11 +114,13 @@ def test_a_forked_session_does_not_count_twice(tmp_path):
 def test_an_agent_saying_it_failed_is_not_evidence(tmp_path):
     for n in (1, 2, 3):
         write_session(tmp_path, f"s{n}", "I lack a PDF tool. Error: command not found: pdftool", [good("ls", "all fine")], n)
+    # pi-lens-ignore: python-cross-language-method -- a function of AEF
     assert [e for s in load(tmp_path) for e in engine.collect(s)] == []
 
 
 def test_owner_corrections_are_recorded_but_ordinary_replies_are_not(tmp_path):
     write_session(tmp_path, "s1", "Do it", [good("ls")], follow_ups=["No, that is the wrong file", "no, but can we also add a test?", "No rush"])
+    # pi-lens-ignore: python-cross-language-method -- a function of AEF
     assert len(engine.collect(load(tmp_path)[0])) == 1
 
 
@@ -134,8 +140,10 @@ def test_wording_never_carries_log_text():
 
 def test_broken_lines_are_skipped(tmp_path):
     file = write_session(tmp_path, "s1", "Do it", [good("ls")])
+    # pi-lens-ignore: python-path-traversal -- a file in the test's own temporary folder
     file.write_text(file.read_text() + '{"type": "mess')
     assert len(load(tmp_path)) == 1
+    # pi-lens-ignore: python-path-traversal -- a file in the test's own temporary folder
     (tmp_path / "empty.jsonl").write_text("")
     assert PiAdapter(tmp_path).parse(tmp_path / "empty.jsonl") is None
 
@@ -153,9 +161,11 @@ def test_claude_code_sessions(tmp_path):
         entry("assistant", [{"type": "text", "text": "Not logged in · Please run /login"}], isApiErrorMessage=True),
     ]
     file = tmp_path / "c1.jsonl"
+    # pi-lens-ignore: python-path-traversal -- a file in the test's own temporary folder
     file.write_text("\n".join(lines))
     session = ClaudeCodeAdapter(tmp_path).parse(file)
     assert session and session.task_id == "claude-code:c1"
+    # pi-lens-ignore: python-cross-language-method -- a function of AEF
     assert [e.signature for e in engine.collect(session)] == ["missing-command:pandoc", "model:login"]
 
 
@@ -166,3 +176,16 @@ def test_claude_code_sessions(tmp_path):
 def test_secrets_are_removed(secret):
     for text in (f"export API_TOKEN={secret}", f'{{"password": "{secret}"}}', f"curl -H 'Authorization: Bearer {secret}'", f"psql postgres://me:{secret}@db/x", f"tool --token {secret}"):
         assert secret not in redact(text)
+
+
+def test_one_odd_number_does_not_stop_the_reading(tmp_path: Path):
+    usage = {"input": "many", "output": 7, "cost": {"total": "free"}}
+    lines = [
+        {"type": "session", "id": "s1", "timestamp": "2026-01-01T00:00:00Z", "cwd": "/w"},
+        {"type": "message", "timestamp": "2026-01-01T00:00:01Z", "message": {"role": "user", "content": "hello"}},
+        {"type": "message", "timestamp": "2026-01-01T00:00:02Z", "message": {"role": "assistant", "content": [], "usage": usage}},
+    ]
+    # pi-lens-ignore: python-path-traversal -- a file in the test's own temporary folder
+    (tmp_path / "s.jsonl").write_text("\n".join(json.dumps(line) for line in lines))
+    (session,) = load(tmp_path)
+    assert (session.cost, session.tokens["input"], session.tokens["output"]) == (0, 0, 7)

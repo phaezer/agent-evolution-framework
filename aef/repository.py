@@ -42,6 +42,7 @@ class Repository:
 
     @contextmanager
     def lock(self) -> Iterator[None]:
+        # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, the error must show
         with open(self.root.parent / ".repository.lock", "w") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
             yield
@@ -98,6 +99,7 @@ class Repository:
         (self.root / CONFIG).write_text(pretty(config))
         for folder in (self.root / "skills").iterdir():
             if folder.is_dir() and not folder.is_symlink():
+                # pi-lens-ignore: unchecked-throwing-call-python -- a folder that stays would put a withdrawn skill in the record, so the error must show
                 shutil.rmtree(folder)
             elif folder.name != ".gitkeep":
                 folder.unlink()
@@ -110,6 +112,7 @@ class Repository:
             (self.root / path).write_text(text)
 
     def decisions(self) -> list[dict[str, Any]]:
+        # pi-lens-ignore: unchecked-throwing-call-python -- a damaged decision must stop the check, never be skipped
         return [json.loads(file.read_text()) for file in sorted((self.root / "decisions").glob("*.json"))]
 
     def check(self, decided: dict[str, dict[str, Any]], hashes: set[str], config: dict[str, Any], skills: dict[str, str]) -> list[str]:

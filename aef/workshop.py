@@ -120,6 +120,13 @@ def _inside(image: str, *command: str) -> str:
     return done.stdout
 
 
+def _json(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except ValueError as error:
+        raise RuntimeError(f"The image gave an answer that is not JSON: {error}") from error
+
+
 def _same(a: str, b: str) -> bool:
     return re.sub(r"[-_.]+", "-", a).lower() == re.sub(r"[-_.]+", "-", b).lower()
 
@@ -144,7 +151,7 @@ def build(server: str, source: dict[str, Any], say: Callable[[str], None] = lamb
     notes: list[str] = []
     if source["type"] == "package" and source["registry"] == "npm":
         image = _made(_image(server, source, [], browser=browser))
-        lock = json.loads(_inside(image, "cat", "/app/package-lock.json"))
+        lock = _json(_inside(image, "cat", "/app/package-lock.json"))
         if scripted := _scripted(lock):
             say(f"Running the install scripts of {len(scripted)} packages without network")
             done = _image(server, source, [], scripts=True, browser=browser)
@@ -152,10 +159,10 @@ def build(server: str, source: dict[str, Any], say: Callable[[str], None] = lamb
                 notes.append(f"Install scripts did not work without network, so none ran: {plain(', '.join(p['name'] for p in scripted), 200)}.")
             else:
                 image, built = _made(done), scripted
-                lock = json.loads(_inside(image, "cat", "/app/package-lock.json"))
+                lock = _json(_inside(image, "cat", "/app/package-lock.json"))
         packages = [{"name": path.split("node_modules/")[-1], "version": p["version"], "hash": p.get("integrity", "")} for path, p in lock["packages"].items() if path and p.get("version")]
         own = f"/app/node_modules/{source['identifier']}"
-        read = json.loads(_inside(image, "node", "-e", READ_NODE, own))
+        read = _json(_inside(image, "node", "-e", READ_NODE, own))
     else:
         needs: list[str] = []
         while (done := _image(server, source, needs, browser=browser)).returncode:
@@ -165,14 +172,14 @@ def build(server: str, source: dict[str, Any], say: Callable[[str], None] = lamb
             needs.append(missing[1])
             say(f"Building {missing[1]} from source without network")
         image = _made(done)
-        built = [json.loads(_inside(image, "cat", f"/aef-sources/{n}.json")) for n in range(len(needs))]
-        report = json.loads(_inside(image, "cat", "/aef-report.json"))
+        built = [_json(_inside(image, "cat", f"/aef-sources/{n}.json")) for n in range(len(needs))]
+        report = _json(_inside(image, "cat", "/aef-report.json"))
         packages = [_installed(i, built) for i in report["install"]]
         built = [b for b in built if b in packages]
         if source["type"] == "custom":
             return {"image": image, "command": ["python", "/app/server.py"], "packages": packages, "built": built, "notes": notes, "files": {"server.py": source["code"]}}
         own = ""
-        read = json.loads(_inside(image, "python", "-I", "-S", "-c", READ_PYTHON, source["identifier"], SITE))
+        read = _json(_inside(image, "python", "-I", "-S", "-c", READ_PYTHON, source["identifier"], SITE))
     main = next((p for p in packages if _same(p["name"], source["identifier"])), None)
     if not main or main["version"] != source["version"] or main["hash"] not in source["integrity"]:
         raise ValueError("What was downloaded is not what the registry listed when this was proposed. Do not use it.")
@@ -191,6 +198,7 @@ def inspect(files: dict[str, str]) -> list[dict[str, Any]]:
     """What the server's own code does, with the first place. A sign to look at, not a verdict."""
     found = []
     for label, pattern in RISKS.items():
+        # pi-lens-ignore: python-unsafe-regex -- the patterns are the fixed ones in RISKS, and each line is cut to 2000 characters
         places = [f"{path}:{number}" for path, text in sorted(files.items()) for number, line in enumerate(text.splitlines(), 1) if re.search(pattern, line[:2000])]
         if places:
             found.append({"what": label, "times": len(places), "first": places[0]})
@@ -224,15 +232,18 @@ class Talk:
 
     def __init__(self, process: subprocess.Popen[bytes]) -> None:
         self.process, self.number, self.lines = process, 0, queue.Queue[bytes | None]()
+        # pi-lens-ignore: python-thread-global-write -- the thread shares only a queue, which is made for that
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self) -> None:
+        # pi-lens-ignore: python-assert-production -- only tells the type checker that the pipe exists, every caller opens it
         assert self.process.stdout
         while line := self.process.stdout.readline(MAX_LINE):
             self.lines.put(line)
         self.lines.put(None)
 
     def send(self, message: dict[str, Any]) -> None:
+        # pi-lens-ignore: python-assert-production -- only tells the type checker that the pipe exists, every caller opens it
         assert self.process.stdin
         with contextlib.suppress(BrokenPipeError):
             self.process.stdin.write(json.dumps({"jsonrpc": "2.0", **message}).encode() + b"\n")

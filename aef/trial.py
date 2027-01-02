@@ -74,8 +74,10 @@ def _one(test: dict[str, Any], arm: str, text: str | None, model: str, run: Runn
 def running(home: Path) -> bool:
     """Whether a test holds the lock. The system frees it even when the test was killed."""
     try:
+        # pi-lens-ignore: python-path-traversal -- a fixed name in AEF's own folder
         with open(home / ".trial.lock") as lock:
             fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    # pi-lens-ignore: unreachable-except -- nothing before it catches this
     except FileNotFoundError:
         return False
     except BlockingIOError:
@@ -96,6 +98,7 @@ def run_trial(service: Service, proposal_id: str, model: str, repeats: int = 3, 
         current = active_versions(service.trust(conn)).get(item["skill"])
     before = current["text"] if current and current["proposal"] != proposal_id else None
     runner = run or adapter(host).run_task
+    # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, the error must show
     with open(service.home / ".trial.lock", "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -117,6 +120,7 @@ def start_trial(service: Service, proposal_id: str, model: str, repeats: int) ->
     item = service.proposal(proposal_id)
     if item["kind"] != "skill" or item["status"] != "proposed" or item["action"] == "deprecate":
         raise ValueError(f"{proposal_id} is not a skill draft waiting for the owner.")
+    # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, the error must show
     with open(service.home / "trial.log", "w") as log:
         # The model goes in the environment: cleanup tools such as claude-mem kill background processes with a Claude model in their arguments.
         command = [sys.executable, "-m", "aef", "skill", "test", proposal_id, "--repeats", str(repeats)]

@@ -99,6 +99,7 @@ def pump(read: IO[bytes], handle: Callable[[bytes], None]) -> None:
 
 def serve(process: subprocess.Popen[bytes], relay: Relay, host: BinaryIO) -> int:
     """Until the host closes its side or the server ends."""
+    # pi-lens-ignore: python-assert-production -- only tells the type checker that the pipes exist
     assert process.stdout and process.stdin
 
     def listen() -> None:
@@ -106,6 +107,7 @@ def serve(process: subprocess.Popen[bytes], relay: Relay, host: BinaryIO) -> int
         with contextlib.suppress(BrokenPipeError):
             relay.server.close()
 
+    # pi-lens-ignore: python-thread-global-write -- what both threads change is behind the relay's lock
     threading.Thread(target=listen, daemon=True).start()
     pump(process.stdout, relay.from_server)
     return process.wait()

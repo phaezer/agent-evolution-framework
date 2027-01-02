@@ -96,6 +96,7 @@ class Experiments:
         benchmark, current = self._check_skill(skill, candidates, model, repeats)
         arms = {TODAY: current["text"] if current else None, **candidates}
         runner = run or adapter(host).run_task
+        # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, the error must show
         with open(self.service.home / ".trial.lock", "w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -126,6 +127,7 @@ class Experiments:
         folder = Path(tempfile.mkdtemp(prefix="candidates-", dir=self.service.home))
         for label, text in candidates.items():
             (folder / f"{label}.md").write_text(text)
+        # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, the error must show
         with open(self.service.home / "experiment.log", "w") as log:
             command = [sys.executable, "-m", "aef", "experiment", "skill", skill, *(str(folder / f"{label}.md") for label in candidates), "--repeats", str(repeats)]
             # The model goes in the environment, for the reason given in start_trial.
@@ -164,6 +166,7 @@ class Experiments:
         # The same order of locks as in Service.decide, so that the two never wait for each other.
         with service.connect() as conn, service._proposal_lock(conn):
             number = conn.execute("SELECT count(*) AS n FROM experiments").fetchone()
+            # pi-lens-ignore: unchecked-throwing-call-python -- reads back what was written on the same line
             record = {"number": (number or {"n": 0})["n"] + 1, **json.loads(json.dumps(record))}
             experiment = "X-" + digest(record)[:16]
             conn.execute("INSERT INTO experiments (id, kind, subject, record) VALUES (%s, %s, %s, %s)", [experiment, record["kind"], record["subject"], Jsonb(record)])

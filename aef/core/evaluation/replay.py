@@ -43,7 +43,9 @@ def replay(sessions: list[dict[str, Any]], evidence: list[Evidence], settings: d
     for index, (session, known) in enumerate(zip(sessions, steps, strict=True)):
         happened = {advice(s)["lesson"] for s in signatures[index] if s in known}
         scores = matrix[:index] @ matrix[index]
+        # pi-lens-ignore: unchecked-numeric-parse-python -- numpy numbers
         found = [(float(scores[i]), f"session:{s['task_id']}", signatures[i]) for i, s in enumerate(sessions[:index]) if s["host"] == session["host"] and signatures[i]]
+        # pi-lens-ignore: unchecked-numeric-parse-python -- numpy numbers
         found += [(float(np.dot(vectors[text], matrix[index])), f"problem:{signature}", [signature]) for signature, (_, text) in known.items()]
         found.sort(key=lambda row: (-row[0], row[1]))
         for label, config in settings.items():

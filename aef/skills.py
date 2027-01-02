@@ -82,6 +82,7 @@ class Skills:
     def __init__(self, service: Service) -> None:
         self.service = service
 
+    # pi-lens-ignore: jscpd:duplicate -- short, and each says what it means for its own kind
     def _trust(self) -> Trust:
         with self.service.connect() as conn:
             return self.service.trust(conn)

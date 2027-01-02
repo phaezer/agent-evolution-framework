@@ -446,6 +446,7 @@ def _about(p: dict[str, Any]) -> list[tuple[str, str | None]]:
                 ("Likely cause, not proven", p.get("hypothesis")),
                 ("What you gain", p["benefit"]),
                 ("Kind of problem", _capital(p["class"])),
+                # pi-lens-ignore: unchecked-numeric-parse-python -- confidence is a number AEF worked out itself
                 ("Confidence", f"{int(p['confidence'] * 100 + 0.5)}%, from {many(p['frequency'], 'separate session')}"),
             ]
         case "skill":

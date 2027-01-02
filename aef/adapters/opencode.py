@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from aef.adapters.base import read_skills
+from aef.adapters.base import amount, read_skills, save_settings, whole
 from aef.core.evaluation.metrics import active_seconds
 from aef.schemas import Event, Session
 
@@ -123,7 +123,7 @@ class OpenCodeAdapter:
             root, parent = above["id"], above.get("parentID")
         info["root"] = root
         messages = [_load(f) for f in (storage / "message" / info["id"]).glob("*.json")]
-        messages = sorted((m for m in messages if m.get("id")), key=lambda m: (int((m.get("time") or {}).get("created") or 0), str(m["id"])))
+        messages = sorted((m for m in messages if m.get("id")), key=lambda m: (whole((m.get("time") or {}).get("created")), str(m["id"])))
         return info, [(m, [p for f in sorted((storage / "part" / str(m["id"])).glob("*.json")) if (p := _load(f))]) for m in messages]
 
     # Turning messages into events
@@ -146,10 +146,10 @@ class OpenCodeAdapter:
                 continue
             used = message.get("tokens") or {}
             cache = used.get("cache") or {}
-            tokens["input"] += int(used.get("input") or 0) + int(cache.get("write") or 0)
-            tokens["output"] += int(used.get("output") or 0) + int(used.get("reasoning") or 0)
-            tokens["cached"] += int(cache.get("read") or 0)
-            cost += float(message.get("cost") or 0)
+            tokens["input"] += whole(used.get("input")) + whole(cache.get("write"))
+            tokens["output"] += whole(used.get("output")) + whole(used.get("reasoning"))
+            tokens["cached"] += whole(cache.get("read"))
+            cost += amount(message.get("cost"))
             for part in parts:
                 line += 1
                 if event := self._tool(part, line):
@@ -174,7 +174,7 @@ class OpenCodeAdapter:
         if failed and any(mark in text for mark in _STOPPED):
             return Event("stopped", line)
         took = state.get("time") or {}
-        ms = max(0, int(took.get("end") or 0) - int(took.get("start") or 0)) if took.get("end") else 0
+        ms = max(0, whole(took.get("end")) - whole(took.get("start"))) if took.get("end") else 0
         args = state.get("input")
         return Event("tool", line, text, str(part.get("callID") or part.get("id") or line), str(part.get("tool") or "unknown"), args if isinstance(args, dict) else {}, failed, ms)
 
@@ -206,12 +206,11 @@ class OpenCodeAdapter:
             raise RuntimeError(f"{file} is not a JSON object, so it was left alone")
         servers = settings.setdefault("mcp", {})
         if not isinstance(servers, dict):
+            # pi-lens-ignore: jscpd:duplicate -- two hosts that happen to work alike, and each must be free to change
+            # pi-lens-ignore: jscpd:duplicate -- two hosts that happen to work alike, and each must be free to change
             raise RuntimeError(f"mcp in {file} is not an object, so it was left alone")
         change(servers)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        spare = file.with_name(f".{file.name}.aef")
-        spare.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-        spare.replace(file)  # One rename, so OpenCode never reads half a file.
+        save_settings(file, settings)
 
     def add_server(self, name: str, command: list[str], env: dict[str, str]) -> None:
         self._write(lambda servers: servers.__setitem__(name, {"type": "local", "command": command, "environment": env, "enabled": True}))

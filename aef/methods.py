@@ -104,6 +104,7 @@ class Methods:
         if len(cases) < 4:
             raise ValueError("Too few of these sessions came after a recurring problem was known.")
         answers, failed = {}, {}
+        # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, the error must show
         with open(service.home / ".trial.lock", "w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -175,6 +176,7 @@ class Methods:
             except Exception as error:  # Docker may be off or missing. The built-in way then does the job.
                 result.append(([], str(error)[:200]))
 
+        # pi-lens-ignore: python-thread-global-write -- the list is read only after the join below, and a late answer is dropped
         thread = threading.Thread(target=work, daemon=True)
         thread.start()
         thread.join(LIVE_SECONDS + 0.3)

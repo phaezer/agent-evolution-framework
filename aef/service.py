@@ -228,8 +228,10 @@ class Service:
             [session.task_id, session.host, session.started_at, session.cwd, session.path, session.cost, Jsonb(engine.stats(session)), Jsonb(measure(session))],
         )
         new = 0
+        # pi-lens-ignore: python-cross-language-method -- a function of AEF
         for item in engine.collect(session):
             row = item.to_dict()
+            # pi-lens-ignore: python-sql-injection -- a fixed statement, and the values are parameters
             done = conn.execute(_ADD_EVIDENCE, [row[key] for key in _EVIDENCE.split(", ")]).fetchone()
             new += bool(done and done["inserted"])
         return new
@@ -681,6 +683,7 @@ class Service:
         if not Path(item.path.partition("#")[0]).exists():  # `file.db#id` names one session inside a database file.
             return "the session file is gone"
         session = adapter(item.task_id.split(":")[0]).parse(file)
+        # pi-lens-ignore: python-cross-language-method -- a function of AEF
         again = {e.id: e for e in engine.collect(session)} if session else {}
         found = again.get(item.id)
         return "matches the session file" if found and (found.excerpt, found.command) == (item.excerpt, item.command) else "does not match the session file"

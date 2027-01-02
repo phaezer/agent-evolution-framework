@@ -1,4 +1,5 @@
 // The words come from aef/view.py, which the terminal view uses too. Log text is untrusted, so everything is added as text. Nothing here builds HTML from strings.
+// pi-lens-ignore: prefer-query-selector-js -- the shortest way to find one id, and it needs no escaping
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -34,9 +35,11 @@ function row(problem, sessions) {
 }
 
 const facts = (view) => el("dl", { className: "facts" }, ...view.facts.flatMap(([name, value]) => [el("dt", { textContent: name }), el("dd", { textContent: value })]));
+const verdict = (part) => el("span", { className: part.good ? "" : "mismatch", textContent: part.check });
+const remark = (part) => el("figcaption", {}, part.note, part.check ? verdict(part) : null);
 const box = (part) => el("figure", {},
   ...part.texts.map(([className, textContent]) => el("pre", { className, textContent })),
-  part.note ? el("figcaption", {}, part.note, part.check ? el("span", { className: part.good ? "" : "mismatch", textContent: part.check }) : null) : null);
+  part.note ? remark(part) : null);
 const proof = (view) => el("div", { className: "proof" }, ...view.proof.map((part) => part.head ? el("h4", { textContent: part.head }) : box(part)));
 
 // Nothing to decide here: a record, a suggestion, and whether it still happens.

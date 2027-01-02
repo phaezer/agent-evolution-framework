@@ -35,6 +35,7 @@ def _case(slot: str, now: dict[str, Any], past: list[tuple[dict[str, Any], list[
     recall = slot == "recall"
 
     def near(vector: list[float]) -> float:
+        # pi-lens-ignore: unchecked-numeric-parse-python -- numpy numbers
         return round(float(np.dot(vector, now["vector"])), 4)
 
     problems = [problem(s, items, near(vectors[s]) if recall else None) for s, items in recurring.items()]

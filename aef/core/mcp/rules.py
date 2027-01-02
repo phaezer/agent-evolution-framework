@@ -8,6 +8,7 @@ import unicodedata
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from aef.core.governance.decisions import newest_approved
 from aef.core.redact import redact
 from aef.schemas import digest
 
@@ -105,13 +106,7 @@ def active_servers(trust: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]
 
     Removed servers are left out. So are servers whose download permission was revoked. Revoking the newest version brings back the one before.
     """
-    newest: dict[str, dict[str, Any]] = {}
-    for pid, item in trust.items():
-        content = item["content"]
-        if item["status"] != "approved" or content["kind"] != "mcp":
-            continue
-        if content["server"] not in newest or content["server_version"] > newest[content["server"]]["server_version"]:
-            newest[content["server"]] = {"proposal": pid, "approved_at": item["at"], **content}
+    newest = newest_approved(trust, "mcp", "server")
 
     def allowed(content: dict[str, Any]) -> bool:
         install = content["install"]

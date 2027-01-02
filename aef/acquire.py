@@ -25,7 +25,7 @@ def fetch(url: str, body: Any = None) -> Any:
     request = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None, headers={"accept": "application/json", "content-type": "application/json", "user-agent": "agent-evolution-framework"})
     host = urllib.parse.urlsplit(url).netloc
     try:
-        with urllib.request.urlopen(request, timeout=20) as answer:  # noqa: S310 - every address is https and built here
+        with urllib.request.urlopen(request, timeout=20) as answer:  # noqa: S310 - every address is https and built here # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             data = answer.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
         if error.code == 404:

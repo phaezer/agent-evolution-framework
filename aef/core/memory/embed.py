@@ -38,6 +38,7 @@ class ModelEmbedder:
         self._model: Any = TextEmbedding(MODEL, cache_dir=os.path.expanduser(os.environ.get("AEF_MODEL_CACHE", "~/.cache/aef-models")))
 
     def embed(self, texts: list[str]) -> list[list[float]]:
+        # pi-lens-ignore: unchecked-numeric-parse-python -- numpy numbers
         return [[float(x) for x in vector] for vector in self._model.embed(texts)]
 
 

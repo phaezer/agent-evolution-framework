@@ -8,8 +8,10 @@ const container = process.env.AEF_TRIAL_CONTAINER;
 const skills = process.env.AEF_TRIAL_SKILLS;
 const LIMIT = 120;
 
+// pi-lens-ignore: long-parameter-list -- a private helper, and most calls pass only the first one or two
 function inside(args: string[], input?: string, onData?: (data: Buffer) => void, signal?: AbortSignal, seconds = LIMIT): Promise<{ code: number | null; out: Buffer; err: string }> {
   return new Promise((done, failed) => {
+    // pi-lens-ignore: no-non-null-assertion -- the extension stops at the start when there is no container
     const child = spawn("docker", ["exec", "-i", "-w", "/work", container!, "timeout", "-k", "2", String(seconds), ...args], { stdio: ["pipe", "pipe", "pipe"], signal });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
@@ -42,6 +44,7 @@ export default function (pi: ExtensionAPI) {
       return undefined;
     }
   };
+  // pi-lens-ignore: async-noise -- Pi wants a promise, also when the file is read at once
   const readFile = async (path: string) => { const own = skillFile(path); return own ? readFileSync(own) : must(["cat", "--", map(path)]); };
   const access = async (path: string) => { if (!skillFile(path)) await must(["test", "-r", map(path)]); };
   const writeFile = async (path: string, content: string) => { await must(["sh", "-c", 'cat > "$1"', "sh", map(path)], content); };

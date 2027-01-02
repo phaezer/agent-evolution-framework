@@ -461,6 +461,7 @@ def test_claude_code_lists_exactly_the_approved_servers(service: Service, offlin
     config = tmp_path / "claude" / ".claude.json"
     config.parent.mkdir()
     mine, others = {"command": "mine"}, {"command": "x", "env": {"AEF_HOME": "/somewhere/else"}}
+    # pi-lens-ignore: python-path-traversal -- a file in the test's own temporary folder
     config.write_text(json.dumps({"mcpServers": {"aef-mine": mine, "aef-other": others}}))
     fake = tmp_path / "claude-fake"
     fake.write_text(f"""#!{sys.executable}
@@ -486,6 +487,7 @@ def test_opencode_lists_exactly_the_approved_servers(service: Service, offline: 
     config = tmp_path / "opencode" / "opencode.json"  # OPENCODE_CONFIG_DIR points here in every test.
     config.parent.mkdir()
     others = {"type": "local", "command": ["x"], "environment": {"AEF_HOME": "/somewhere/else"}}
+    # pi-lens-ignore: python-path-traversal -- a file in the test's own temporary folder
     config.write_text(json.dumps({"mcp": {"aef-other": others}}))
     own(service)
     pid = service.servers.propose_registration("words", "It passed its tests", ["opencode"])
@@ -503,6 +505,7 @@ def test_copilot_chat_lists_exactly_the_approved_servers(service: Service, offli
     config = home / "mcp-config.json"
     config.parent.mkdir()
     others = {"type": "stdio", "command": "x", "args": [], "env": {"AEF_HOME": "/somewhere/else"}}
+    # pi-lens-ignore: python-path-traversal -- a file in the test's own temporary folder
     config.write_text(json.dumps({"mcpServers": {"aef-other": others}}))
     own(service)
     pid = service.servers.propose_registration("words", "It passed its tests", ["github-copilot-chat"])

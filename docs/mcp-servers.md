@@ -34,7 +34,7 @@ flowchart TD
 Only what you signed. By default it has no network, no folders and no secrets. It always runs on a read-only system without extra rights and with at most 1 GB of memory, or 2 GB with a browser.
 
 | Permission | Means |
-|---|---|
+| --- | --- |
 | `network` | The internet, and also your local network and programs on this machine. It cannot be limited to one site |
 | `folders` | Named folders, to read or to change. Never your home folder, `~/.aef`, `~/.ssh` or other places with keys |
 | `secrets` | Names only. You store the value with `aef server secret NAME` |

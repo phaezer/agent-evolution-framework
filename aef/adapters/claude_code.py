@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from aef.adapters.base import read_jsonl, read_skills, text_of
+from aef.adapters.base import read_jsonl, read_skills, text_of, whole
 from aef.core.evaluation.metrics import active_seconds
 from aef.schemas import Event, Session
 
@@ -19,6 +19,7 @@ class ClaudeCodeAdapter:
     name = "claude-code"
 
     def __init__(self, root: Path | None = None) -> None:
+        # pi-lens-ignore: jscpd:duplicate -- two hosts that happen to work alike, and each must be free to change
         self.root = root or Path(os.environ.get("AEF_CLAUDE_SESSIONS", "~/.claude/projects")).expanduser()
 
     def discover(self) -> list[Path]:
@@ -38,6 +39,7 @@ class ClaudeCodeAdapter:
         file = Path(folder) / ".claude.json" if folder else Path("~/.claude.json").expanduser()
         if not file.exists():
             return set()
+        # pi-lens-ignore: unchecked-throwing-call-python -- damaged settings must stop this, not pass for a host without servers
         servers = json.loads(file.read_text()).get("mcpServers") or {}
         return {name for name, entry in servers.items() if name.startswith("aef-") and (entry.get("env") or {}).get("AEF_HOME") == str(home)}
 
@@ -97,7 +99,7 @@ class ClaudeCodeAdapter:
         if not session_id:
             return None
         tokens = {
-            name: sum(int(usage.get(key) or 0) for usage in usages.values() for key in keys)
+            name: sum(whole(usage.get(key)) for usage in usages.values() for key in keys)
             for name, keys in (("input", ("input_tokens", "cache_creation_input_tokens")), ("output", ("output_tokens",)), ("cached", ("cache_read_input_tokens",)))
         }
         # Claude Code records no cost, so none is given.

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from aef.adapters.base import read_skills
+from aef.adapters.base import read_skills, save_settings, whole
 from aef.core.evaluation.metrics import active_seconds
 from aef.schemas import Event, Session
 
@@ -162,6 +162,7 @@ def _tool(part: dict[str, Any], line: int) -> Event | None:
     if failed and (error_code in ("canceled", "cancelled", "rejected") or any(term in lowered for term in ("user declined", "rejected by user", "user rejected", "canceled by user"))):
         return Event("stopped", line)
     started, completed = part.get("startedAt"), part.get("completedAt")
+    # pi-lens-ignore: unchecked-numeric-parse-python -- both are checked to be numbers on the same line
     elapsed = max(0, int(completed) - int(started)) if isinstance(started, (int, float)) and isinstance(completed, (int, float)) else 0
     return Event("tool", line, text, str(part.get("toolCallId") or line), str(part.get("toolId") or "unknown"), args, failed, elapsed)
 
@@ -234,12 +235,10 @@ class GitHubCopilotChatAdapter:
             settings = {}
         servers = settings.setdefault("mcpServers", {})
         if not isinstance(servers, dict):
+            # pi-lens-ignore: jscpd:duplicate -- two hosts that happen to work alike, and each must be free to change
             raise RuntimeError(f"mcpServers in {file} is not an object")
         change(servers)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        spare = file.with_name(f".{file.name}.aef")
-        spare.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-        spare.replace(file)
+        save_settings(file, settings)
 
     def add_server(self, name: str, command: list[str], env: dict[str, str]) -> None:
         self._write(lambda servers: servers.__setitem__(name, {"type": "stdio", "command": command[0], "args": command[1:], "env": env, "tools": ["*"]}))
@@ -271,8 +270,8 @@ class GitHubCopilotChatAdapter:
             timestamp = request.get("timestamp")
             if stamp := _stamp(timestamp):
                 stamps.append(stamp)
-            tokens["input"] += int(request.get("promptTokens") or 0)
-            tokens["output"] += int(request.get("completionTokens") or 0)
+            tokens["input"] += whole(request.get("promptTokens"))
+            tokens["output"] += whole(request.get("completionTokens"))
             for part in request.get("response") or []:
                 line += 1
                 if isinstance(part, dict):
