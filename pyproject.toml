@@ -1,6 +1,6 @@
 [project]
 name = "agent-evolution-framework"
-version = "0.1.5"
+version = "0.1.6"
 description = "Evidence-based reflection, memory and governance for coding agents"
 readme = "README.md"
 license = "MIT"
