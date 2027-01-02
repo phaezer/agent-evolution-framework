@@ -212,7 +212,7 @@ class Service:
             if not path:
                 for name in [host] if host else list(ADAPTERS):
                     self._remember_skills(conn, name)
-            filed = sum(self._file(conn, engine.draft(p), "rules")[1] for p in problems if p["recurring"])
+            filed = sum(self._file(conn, engine.draft(p), "rules")[1] for p in problems if p["recurring"] and not p["owner"])
             if new or filed:
                 self._audit(conn, "rules", "sessions read", {"sessions": len(merged), "new_evidence": new, "proposals_filed": filed})
         return {"sessions": len(merged), "new_evidence": new, "proposals_filed": filed}
@@ -444,10 +444,20 @@ class Service:
             session = self._join(session, part)
         return engine.reflect(session, history, config["min_tasks"])
 
+    def _problems(self, conn: psycopg.Connection[dict[str, Any]], min_tasks: int = engine.MIN_TASKS) -> list[dict[str, Any]]:
+        """Every problem. Those only the owner can fix also say whether they still show up, and hold their latest failures."""
+        evidence = self._evidence(conn)
+        sessions = conn.execute("SELECT host, started_at, stats FROM sessions").fetchall()
+        found = engine.find_problems(evidence, min_tasks)
+        for p in found:
+            if p["owner"]:
+                p.update(engine.standing(p, sessions), latest=[e.to_dict() for e in evidence if e.signature == p["signature"] and not e.noise][:-4:-1])
+        return found
+
     @traced
     def problems(self, recurring_only: bool = False) -> list[dict[str, Any]]:
         with self.connect() as conn:
-            found = engine.find_problems(self._evidence(conn), self._config_from(self.trust(conn))["min_tasks"])
+            found = self._problems(conn, self._config_from(self.trust(conn))["min_tasks"])
         return [p for p in found if p["recurring"]] if recurring_only else found
 
     @traced
@@ -481,6 +491,8 @@ class Service:
         if "experiment" in content:
             self.experiments.check_link(content, self.trust(conn))
         if content["kind"] == "improvement":
+            if engine.owner_only(content["signature"]):
+                raise ValueError(engine.FOR_OWNER)
             rows = self._cited(conn, content["evidence"])
             if len({e.task_id for e in rows}) < engine.MIN_TASKS or len({e.signature for e in rows}) != 1 or any(e.noise for e in rows):
                 raise ValueError("An improvement needs the same failure, not a harmless one, in at least two separate sessions.")
@@ -607,8 +619,8 @@ class Service:
         for row in rows:
             decided = trust.get(row["id"])
             content = decided["content"] if decided else row["content"]
-            if not decided and content["kind"] == "improvement" and content["frequency"] < floor:
-                continue
+            if content["kind"] == "improvement" and (engine.owner_only(content["signature"]) or (not decided and content["frequency"] < floor)):
+                continue  # Ideas only the owner can carry out were filed until 0.1.4. Their signed decisions stay on record.
             item = {
                 "id": row["id"],
                 "version": decided["version"] if decided else row["version"],
@@ -622,6 +634,21 @@ class Service:
             if status in (None, item["status"]):
                 result.append(item)
         return sorted(result, key=lambda p: (p["status"] != "proposed", -(p["priority"] or 0), p["id"]))
+
+    def todo(self) -> list[dict[str, Any]]:
+        """Approved ideas, server tests and skill tests that still wait for someone to act. `filed` names what was proposed since for the same failures."""
+        known = self.proposals()
+        tested = {p.get("install") for p in known if p["kind"] == "mcp"}
+        compared = {x["benchmark"]["proposal"] for x in self.experiments.list(1000) if x.get("benchmark")}
+        benchmarks = {b["proposal"] for b in self.experiments.benchmarks()} - compared
+        found = []
+        for p in known:
+            waits = {"improvement": True, "mcp-install": p["id"] not in tested, "benchmark": p["id"] in benchmarks}
+            if p["status"] != "approved" or not waits.get(p["kind"]):
+                continue
+            fixes = [q for q in known if q["kind"] in ("skill", "knowledge", "mcp-install", "mcp") and q["status"] in ("proposed", "approved") and set(q["evidence"]) & set(p["evidence"])]
+            found.append(p | {"filed": fixes if p["kind"] == "improvement" else []})
+        return found
 
     def proposal(self, proposal_id: str) -> dict[str, Any]:
         item = next((p for p in self.proposals() if p["id"] == proposal_id), None)
@@ -761,7 +788,7 @@ class Service:
         broken = self.verify()
         with self.connect() as conn:
             sessions = conn.execute("SELECT task_id, host, started_at, reflection->>'failures' AS failures, reflection->>'tool_calls' AS calls FROM sessions ORDER BY started_at, task_id").fetchall()
-            evidence = self._evidence(conn)
+            evidence, problems = self._evidence(conn), self._problems(conn)
             audit = [r["record"] for r in conn.execute("SELECT record FROM audit ORDER BY seq DESC LIMIT 12")]
             counts = {r["category"]: r["n"] for r in conn.execute("SELECT category, count(DISTINCT key) AS n FROM memories GROUP BY category")}
         try:
@@ -770,7 +797,7 @@ class Service:
             report = self.experiments.report(limit=8)
             skills = [s | {"performance": self.skills.performance(s["name"])} for s in self.skills.list() if s["status"] == "approved"]
         except IntegrityError:
-            proposals, knowledge, config, problems = [], [], DEFAULT_CONFIG, engine.find_problems(evidence)
+            proposals, knowledge, config, problems = [], [], DEFAULT_CONFIG, problems
             skills, servers, report = [], [], None
         counts["knowledge"] = len(knowledge)
         return {

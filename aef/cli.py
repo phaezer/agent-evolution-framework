@@ -41,6 +41,20 @@ def _show(value: Any) -> None:
     print(json.dumps(value, indent=2, ensure_ascii=False, default=str))
 
 
+def _todo(found: list[dict[str, Any]], only: str | None, as_json: bool) -> None:
+    items = [item for item in found if only in (None, item["id"])]
+    if only and not items:
+        raise ValueError(f"{only} has no message for an agent. List what has one: aef todo")
+    if as_json:
+        _show(items[0] if only else items)
+    elif only:
+        print(view.todo_text(items[0]))
+    else:
+        for item in items:
+            print(f"{item['id']}  {item['label']:<26} {item['title']}{'  (a fix was filed)' if item['filed'] else ''}")
+        print("Show one with its message: aef todo <id>" if items else "No approved change waits for your agent.")
+
+
 def _serve(service: Service, port: int) -> None:
     import uvicorn
 
@@ -82,6 +96,9 @@ def parser() -> argparse.ArgumentParser:
     proposals.add_argument("--json", action="store_true")
     show = sub.add_parser("show", help="show one proposal with its proof")
     show.add_argument("id")
+    todo = sub.add_parser("todo", help="approved ideas, servers and skill tests that wait for your agent, with the message for it")
+    todo.add_argument("id", nargs="?")
+    todo.add_argument("--json", action="store_true")
     for name in ("approve", "reject", "revoke"):
         decide = sub.add_parser(name, help=f"{name} a proposal (asks for your passphrase)")
         decide.add_argument("id")
@@ -203,9 +220,10 @@ def _skill(args: argparse.Namespace, service: Service) -> None:
         case "show":
             _show(skills.read(args.name, args.version))
         case "create" | "modify":
-            tests = json.loads(args.tests.read_text()) if args.tests else None
+            tests = _json(args.tests) if args.tests else None
+            text = _read(args.file)
             # Anyone with a shell can run this, so the draft never claims to be the owner's.
-            made = skills.create(args.file.read_text(), tests or [], args.reason, [], author="cli") if args.action == "create" else skills.modify(args.file.read_text(), args.reason, tests, author="cli")
+            made = skills.create(text, tests or [], args.reason, [], author="cli") if args.action == "create" else skills.modify(text, args.reason, tests, author="cli")
             print(f"{made} is waiting. Test it: aef skill test {made} --model provider/model")
         case "test":
             from aef.trial import run_trial
@@ -225,6 +243,20 @@ def _skill(args: argparse.Namespace, service: Service) -> None:
             print(f"{skills.deprecate(args.name, args.reason, 'cli')} is waiting for the owner.")
 
 
+def _read(file: Path) -> str:
+    try:
+        return file.read_text()
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"Cannot read {file}: {getattr(error, 'strerror', None) or 'it is not plain text'}.") from None
+
+
+def _json(file: Path) -> Any:
+    try:
+        return json.loads(_read(file))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{file} is not valid JSON: {error}.") from None
+
+
 def _settings(words: list[str]) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     for word in words:
@@ -239,7 +271,7 @@ def _settings(words: list[str]) -> dict[str, dict[str, Any]]:
 
 
 def _files(files: list[Path]) -> dict[str, str]:
-    found = {file.stem: file.read_text() for file in files}
+    found = {file.stem: _read(file) for file in files}
     if len(found) != len(files):
         raise ValueError("Two files have the same name.")
     return found
@@ -266,7 +298,8 @@ def _experiment(args: argparse.Namespace, service: Service) -> None:
             candidates = _files(args.files)
             folder = Path(os.environ.get("AEF_CANDIDATES") or "/")
             if folder.parent == service.home and folder.name.startswith("candidates-"):
-                shutil.rmtree(folder)  # The copies start_skill made.
+                # ast-grep-ignore: unchecked-throwing-call-python
+                shutil.rmtree(folder, ignore_errors=True)  # The copies start_skill made. One left behind must not stop the run.
             _finished(lab.run_skill(args.skill, candidates, args.model, args.repeats, say=lambda text: print(text, flush=True)))
         case "settings":
             _finished(lab.run_settings(_settings(args.candidates)))
@@ -361,8 +394,12 @@ def run(args: argparse.Namespace, service: Service) -> int:
             found = service.problems()
             if args.json:
                 _show(found)
-            for p in [] if args.json else found:
+            for p in [] if args.json else [p for p in found if not (p["recurring"] and p["owner"])]:
                 print(f"{'RECURS' if p['recurring'] else 'one-off'}  {len(p['tasks']):>3} sessions {p['occurrences']:>4}x  {p['title']}  [{p['signature']}]")
+            if not args.json and (mine := view.yours(found)):
+                print(f"\nYours to fix\n{view.YOURS}")
+                for p in mine:
+                    print(f"\n{p['state']}: {p['title']}\n  {p['seen']}\n  What you can do: {p['suggestion']}")
         case "recall":
             if notes := service.recall(args.prompt, args.host):
                 print(notes)
@@ -373,14 +410,21 @@ def run(args: argparse.Namespace, service: Service) -> int:
             if args.json:
                 _show(found)
             for p in [] if args.json else found:
-                print(f"{p['id']}  {p['status']:<9} {p['title']}")
+                print(f"{p['id']}  {p['status']:<9} {view.kind(p)['label']:<26} {p['title']}")
         case "show":
             _show(service.proposal(args.id))
+        case "todo":
+            _todo(view.todo(service.todo()), args.id, args.json)
         case "approve" | "reject" | "revoke":
             item = service.proposal(args.id)
             print(json.dumps({k: v for k, v in item.items() if k not in ("proof", "remembered")}, indent=2, ensure_ascii=False))
+            about = next((a for a in view.card(item)["actions"] if a["action"] == args.command), None)
+            if about:
+                print(f"\n{about['head']}\n{about['text']}\n")
             done = service.decide(args.id, args.command, _passphrase(f"Passphrase to {args.command} {args.id}: "), item["content_hash"], args.reason)
             print(f"{args.id} is now {done['status']}.")
+            if args.command == "approve" and (after := view.following(item | {"status": "approved"})):
+                print("\n".join(["", f"{after['head']}:", *(f"{n}. {step}" for n, step in enumerate(after["steps"], 1)), *(["", "The message for your agent:", after["message"]] if after["message"] else [])]))
             _told(done.get("hosts", []))
         case "config":
             if args.change:
@@ -415,7 +459,7 @@ def run(args: argparse.Namespace, service: Service) -> int:
             if args.action == "list":
                 _show(service.experiments.benchmarks())
             else:
-                print(f"{service.experiments.propose_benchmark(args.skill, json.loads(args.tests.read_text()), args.reason, 'cli')} is waiting for the owner.")
+                print(f"{service.experiments.propose_benchmark(args.skill, _json(args.tests), args.reason, 'cli')} is waiting for the owner.")
         case "history":
             if args.action == "show":
                 _show(service.methods.history() or "No history is signed yet.")

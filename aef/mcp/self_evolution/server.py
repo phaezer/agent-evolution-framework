@@ -99,7 +99,7 @@ def build(service: Service, show: Callable[[str], str] = lambda _: "The owner de
     @server.tool()
     @_explained
     def identify_capability_gap() -> list[dict[str, Any]]:
-        """List failures that recur across separate sessions, the ones to look at first on top. One-off failures are left out."""
+        """List failures that recur across separate sessions, the ones to look at first on top. One-off failures are left out. Those marked owner only the owner can fix: pass on the suggestion, and propose nothing for them."""
         return service.methods.gaps()
 
     @server.tool()

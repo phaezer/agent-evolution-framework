@@ -21,7 +21,7 @@
 | Command | What it does |
 |---|---|
 | `aef ingest` | Read new sessions and file proposals for what recurs. `--host pi --file F` reads one file. Hosts: `pi`, `claude-code`, `opencode`, `github-copilot-chat` |
-| `aef problems` | What fails, recurring first |
+| `aef problems` | What fails, recurring first. Below that, [what only you can fix](review.md#yours-to-fix), with a suggestion |
 | `aef reflect <host>:<session id>` | Everything AEF found in one session that was read, such as `pi:01a2...` |
 | `aef recall "<prompt>"` | The notes Pi would get for that prompt. Prints nothing when none fit, or when the prompt is shorter than 12 characters |
 | `aef search "<text>"` | Search memory |
@@ -34,6 +34,7 @@
 |---|---|
 | `aef proposals` | List proposals |
 | `aef show <id>` | One proposal with its proof |
+| `aef todo [id]` | Approved ideas, servers and skill tests that wait for your agent. With an id, a summary and the message for the agent. In your agent, [`/aef todo`](getting-started.md#carry-out-what-you-approved) can send it |
 | `aef approve <id>`, `aef reject <id>`, `aef revoke <id>` | Decide. Asks for your passphrase |
 | `aef config` | Show the settings. `aef config name=value` changes one and asks for your passphrase |
 | `aef verify` | Check that nothing was altered |

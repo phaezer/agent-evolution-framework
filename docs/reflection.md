@@ -18,6 +18,8 @@ Each failure gets a name that is the same every time, called its signature. Exam
 
 Some nonzero exits are normal work: a search with no match, a failing test. They are counted as harmless and never proposed.
 
+Failures that only you can fix (`model:...`, `network:...` and `access:...`) are not proposed either. AEF lists them under [Yours to fix](review.md#yours-to-fix).
+
 ## The five classes
 
 This table uses the default of two sessions. The setting [`min_tasks`](configuration.md#settings) can raise that number, never lower it.
@@ -35,7 +37,7 @@ AEF counts sessions, not errors. Ten retries in one session count once. A forked
 ## Confidence and priority
 
 - **Confidence** = sessions / (sessions + 1). With 3 sessions that is 75%. For an unknown message it is multiplied by 0.7. It says how sure AEF is that the problem recurs, not that the suggested cause is right.
-- **Priority** = sessions × reusability × confidence / (complexity + risk). It sorts the waiting improvements. Reusability, complexity and risk are fixed ratings from 1 to 5 for each kind of problem.
+- **Priority** = sessions × reusability × confidence / (complexity + risk). It sorts the waiting ideas. Reusability, complexity and risk are fixed ratings from 1 to 5 for each kind of problem.
 
 ## Limits
 

@@ -15,13 +15,17 @@ async function call(path, body) {
   return data;
 }
 
-function row(problem, sessions) {
+function strip(problem, sessions) {
   const hits = new Set(problem.tasks);
-  const strip = el("span", { className: "strip" });
-  strip.setAttribute("aria-hidden", "true");
-  for (const session of sessions) strip.append(el("i", { className: hits.has(session.task_id) ? "hit" : "", title: `${session.host}, ${day(session.started_at)}` }));
+  const node = el("span", { className: "strip" });
+  node.setAttribute("aria-hidden", "true");
+  for (const session of sessions) node.append(el("i", { className: hits.has(session.task_id) ? "hit" : "", title: `${session.host}, ${day(session.started_at)}` }));
+  return node;
+}
+
+function row(problem, sessions) {
   const node = el(problem.proposal ? "a" : "div", { className: `row ${problem.recurring ? "again" : "once"}` },
-    el("span", { className: "what", textContent: problem.title }), strip, el("span", { className: "count", textContent: problem.count }));
+    el("span", { className: "what", textContent: problem.title }), strip(problem, sessions), el("span", { className: "count", textContent: problem.count }));
   if (problem.proposal) {
     node.href = `#${problem.proposal}`;
     node.addEventListener("click", () => { $(problem.proposal).open = true; });
@@ -30,15 +34,42 @@ function row(problem, sessions) {
 }
 
 const facts = (view) => el("dl", { className: "facts" }, ...view.facts.flatMap(([name, value]) => [el("dt", { textContent: name }), el("dd", { textContent: value })]));
-const proof = (view) => el("div", { className: "proof" }, ...view.proof.map((part) => part.head ? el("h4", { textContent: part.head }) : el("figure", {},
+const box = (part) => el("figure", {},
   ...part.texts.map(([className, textContent]) => el("pre", { className, textContent })),
-  part.note ? el("figcaption", {}, part.note, part.check ? el("span", { className: part.good ? "" : "mismatch", textContent: part.check }) : null) : null)));
+  part.note ? el("figcaption", {}, part.note, part.check ? el("span", { className: part.good ? "" : "mismatch", textContent: part.check }) : null) : null);
+const proof = (view) => el("div", { className: "proof" }, ...view.proof.map((part) => part.head ? el("h4", { textContent: part.head }) : box(part)));
+
+// Nothing to decide here: a record, a suggestion, and whether it still happens.
+function own(problem, sessions) {
+  return el("article", { className: `own${problem.quiet ? " quiet" : ""}` },
+    el("p", { className: "what" }, el("span", { className: "standing", textContent: problem.state }), el("span", { className: "effect", textContent: problem.seen })),
+    el("h3", { textContent: problem.title }), strip(problem, sessions),
+    el("p", { className: "advice" }, el("strong", { textContent: "What you can do: " }), problem.suggestion),
+    el("details", {}, el("summary", { textContent: problem.log.length === 1 ? "The logged error" : `The latest ${problem.log.length} logged errors` }), el("div", { className: "proof" }, ...problem.log.map(box))));
+}
+
+const badge = (kind) => el("span", { className: `kind${kind.live ? " live" : ""}`, textContent: kind.label });
+function next(view) {
+  if (!view.next) return null;
+  const { head, steps, message } = view.next;
+  const node = el("section", { className: "next" }, el("h4", { textContent: head }), el("ol", {}, ...steps.map((textContent) => el("li", { textContent }))));
+  if (message) {
+    const button = el("button", { type: "button", textContent: "Copy message" });
+    const text = el("pre", { textContent: message });
+    button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(message); button.textContent = "Copied"; } catch { getSelection().selectAllChildren(text); button.textContent = "Selected. Copy it with your keyboard"; }
+      setTimeout(() => { button.textContent = "Copy message"; }, 3000);
+    });
+    node.append(el("h4", { textContent: "Message for your agent" }), text, button);
+  }
+  return node;
+}
 
 function card(p, hasKey) {
   const body = el("div", { className: "body" });
   const node = el("details", { className: "card", id: p.id },
-    el("summary", {}, el("h3", { textContent: p.title }), el("span", { className: "state", textContent: p.state }),
-      el("span", { className: "short", textContent: p.short })), body);
+    el("summary", {}, el("span", { className: "what" }, badge(p.kind), el("span", { className: "effect", textContent: p.kind.effect })), el("span", { className: "state", textContent: p.state }),
+      el("h3", { textContent: p.title }), el("span", { className: "short", textContent: p.short })), body);
   node.addEventListener("toggle", async () => {
     if (!node.open || body.childElementCount) return;
     try {
@@ -46,12 +77,12 @@ function card(p, hasKey) {
       const left = el("div", {}, facts(full.view));
       const { actions } = full.view;
       if (actions.length) left.append(el("div", { className: "actions" }, ...actions.map((action) => {
-        const button = el("button", { textContent: action.label, className: action.action === "approve" ? "primary" : "", disabled: !hasKey });
+        const button = el("button", { textContent: action.label, className: action.action === "approve" ? "primary" : "", type: "button", disabled: !hasKey });
         button.addEventListener("click", () => sign(full, action));
         return button;
       })));
       if (actions.length && !hasKey) left.append(el("p", { className: "nothing", textContent: "Make your owner key first, at the top of this page." }));
-      body.replaceChildren(left, proof(full.view));
+      body.replaceChildren(...[next(full.view), left, proof(full.view)].filter(Boolean));
     } catch (error) { body.replaceChildren(el("p", { className: "formerror", textContent: error.message })); }
   });
   return node;
@@ -201,6 +232,9 @@ async function load() {
   const once = view.rows.filter((p) => !p.recurring);
   $("rows").replaceChildren(...view.rows.filter((p) => p.recurring).map((p) => row(p, shown)),
     ...(once.length ? [el("p", { className: "divider", textContent: "Seen in one session only" }), ...once.map((p) => row(p, shown))] : []));
+  $("yourswrap").hidden = !view.yours.length;
+  $("yoursnote").textContent = view.yoursnote;
+  $("yours").replaceChildren(...view.yours.map((p) => own(p, shown)));
   const waiting = view.proposals.filter((p) => p.state === "Waiting");
   const decided = view.proposals.filter((p) => p.state !== "Waiting");
   $("waiting").replaceChildren(...(waiting.length ? waiting.map((p) => card(p, data.key)) : [el("p", { className: "nothing", textContent: "Nothing is waiting. A proposal appears when the same failure shows up in two separate sessions." })]));

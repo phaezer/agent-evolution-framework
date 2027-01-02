@@ -3,23 +3,44 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from datetime import datetime
 from typing import Any
 
-HOST_NAMES = {"pi": "Pi", "claude-code": "Claude Code", "opencode": "OpenCode"}
+from aef.core.reflection import engine
+
+HOST_NAMES = {"pi": "Pi", "claude-code": "Claude Code", "opencode": "OpenCode", "github-copilot-chat": "GitHub Copilot Chat"}
 
 WORDS = {
     "mcp-install": "This exact version may be downloaded, built and tried in a closed container. Your agent may correct the test calls if the server has no network, folders or secrets. It cannot use the server until you approve a second time.",
-    "mcp": "Your agent can use these tools, in Pi from your next message and in Claude Code and OpenCode from their next session, with exactly the permissions shown. Revoking stops them at the next call.",
+    "mcp": "Your agent can use these tools, in Pi from your next message and in the other agents from their next session, with exactly the permissions shown. Revoking stops them at the next call.",
     "skill": "This exact text goes into use in your next session. Revoking brings back the version before it.",
     "benchmark": "New texts for this skill are judged by these tests from now on. Nothing your agent uses changes.",
-    "improvement": "This allows work on the idea. Nothing is installed or changed.",
+    "improvement": "You agree that this is worth fixing. Nothing is installed or changed, and nothing is fixed yet.",
     "knowledge": "From now on the agent is told this as approved knowledge.",
     "consolidation": "This statement stands in for the memories listed. Revoking brings them back.",
     "prune": "These memories are no longer used. Revoking brings them back.",
     "configuration": "These settings take effect right away.",
     "history": "New methods are judged on exactly these past sessions from now on. Nothing your agent uses changes.",
     "method": "This exact code makes this choice from now on, in a closed container without network or files. It can only pick from failures already on record. If it fails, the built-in way steps in. Revoking brings back the way before it.",
+}
+# What each kind is called, what its buttons call it, and what approving it does, in a few words. True means that approving puts something to use.
+KINDS = {
+    "improvement": ("Idea", "idea", "Installs nothing. The fix still has to be made.", False),
+    "skill": ("Skill", "skill", "Your agent uses it from the next session.", True),
+    "mcp-install": ("MCP server to test", "server test", "Allows a test only. Your agent cannot use it yet.", False),
+    "mcp": ("MCP server to use", "server", "Your agent gets its tools.", True),
+    "knowledge": ("Fact", "fact", "Your agent is told this as true.", True),
+    "consolidation": ("Memory merge", "memory merge", "One statement replaces several memories.", True),
+    "prune": ("Memory removal", "memory removal", "These memories are no longer used.", True),
+    "configuration": ("Settings", "settings", "AEF uses them right away.", True),
+    "benchmark": ("Tests for a skill", "tests", "Used only to compare versions of the skill.", False),
+    "history": ("Past sessions to judge on", "history", "Used only to compare methods.", False),
+    "method": ("AEF's own method", "method", "AEF makes this choice with it from now on.", True),
+}
+ENDINGS = {
+    "deprecate": ("Skill to stop using", "skill removal", "Your agent stops using it.", True),
+    "remove": ("MCP server to remove", "server removal", "Your agent loses its tools.", True),
 }
 ACTIONS = {"proposed": ("approve", "reject"), "approved": ("revoke",)}
 VERBS = {
@@ -42,6 +63,11 @@ VERBS = {
 MEMORY = {"experience": "Experiences", "capability": "Recurring problems", "skill": "Skills found", "knowledge": "Approved knowledge"}
 
 
+def safe(text: object) -> str:
+    """Recorded text is untrusted. Characters that could steer the terminal or hide something are shown by their number."""
+    return "".join(f"<U+{ord(c):04X}>" if unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs", "Zl", "Zp") and c != "\n" else c for c in str(text).replace("\r\n", "\n").expandtabs(4))
+
+
 def many(n: int, one: str) -> str:
     return f"{n} {one}{'' if n == 1 else 's'}"
 
@@ -56,8 +82,49 @@ def _capital(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def _lower(text: str) -> str:
+    return text[:1].lower() + text[1:]
+
+
+def todo(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The words for service.todo(): what an agent can do after an approval, with the message for it."""
+    found = []
+    for p in items:
+        after = following(p)
+        if after and after["message"]:
+            found.append({
+                "id": p["id"],
+                "label": kind(p)["label"],
+                "title": safe(p["title"]),
+                "facts": [[name, safe(value)] for name, value in _facts(p) if value],
+                "filed": [f"{kind(q)['label']} {q['id']}, {_lower(_state(q))}: {safe(q['title'])}" for q in p["filed"]],
+                "steps": [safe(step).replace("the message below", "this message") for step in after["steps"]],
+                "message": safe(after["message"]),
+            })  # fmt: skip
+    return sorted(found, key=lambda a: bool(a["filed"]))
+
+
+def todo_text(item: dict[str, Any]) -> str:
+    """One of them as plain text."""
+    lines = [f"{item['label']}: {item['title']}", f"Approved, {item['id']}", ""]
+    lines += [f"{name}: {value}" for name, value in item["facts"]]
+    if item["filed"]:
+        lines += ["", "Already filed for the same failures:", *(f"- {filed}" for filed in item["filed"])]
+    return "\n".join([*lines, "", "What happens next:", *(f"{n}. {step}" for n, step in enumerate(item["steps"], 1)), "", "Message for the agent:", item["message"]])
+
+
 def _call(call: dict[str, Any]) -> str:
     return f"{call['tool']} {json.dumps(call['arguments'], ensure_ascii=False, separators=(',', ':'))}"
+
+
+def kind(p: dict[str, Any]) -> dict[str, Any]:
+    """What sort of thing the owner is asked to approve."""
+    label, noun, effect, live = ENDINGS.get(p.get("action") or "") or KINDS[p["kind"]]
+    if p["status"] in ("rejected", "revoked"):
+        effect = ""
+    elif p["status"] == "approved" and p["kind"] == "improvement":
+        effect = "Open it to see how the fix gets made."
+    return {"label": label, "noun": noun, "effect": effect, "live": live}
 
 
 def _state(p: dict[str, Any]) -> str:
@@ -69,16 +136,21 @@ def _state(p: dict[str, Any]) -> str:
 
 def overview(data: dict[str, Any], drawn: int = 60) -> dict[str, Any]:
     """The words for service.overview(). `drawn` is how many sessions fit in the chart."""
-    recurring = [p for p in data["problems"] if p["recurring"]]
-    once = len(data["problems"]) - len(recurring)
+    mine = yours(data["problems"])
+    ongoing = sum(not p["quiet"] for p in mine)
+    listed = [p for p in data["problems"] if not (p["recurring"] and p["owner"])]
+    recurring = [p for p in listed if p["recurring"]]
+    once = len(listed) - len(recurring)
     total = len(data["sessions"])
     if not total:
         headline = ["No sessions read yet.", ""]
         subline = "Run: aef ingest. It reads your agent's session files and changes none of them."
     else:
-        again = f"{many(len(recurring), 'problem')} {'keeps' if len(recurring) == 1 else 'keep'} coming back." if recurring else "Nothing keeps coming back."
+        again = f"{many(len(recurring), 'problem')} {'keeps' if len(recurring) == 1 else 'keep'} coming back." if recurring else f"{many(ongoing, 'problem')} only you can fix." if ongoing else "Nothing keeps coming back."
         headline = [f"{many(data['failures'], 'failure')} on record. ", again] if data["failures"] else ["No failures on record.", ""]
         subline = f"Read from {many(total, 'session')} of your coding agents. " + (f"{many(once, 'other failure')} happened in one session only, so nothing is proposed for {'it' if once == 1 else 'them'}." if once else "")
+        if recurring and ongoing:
+            subline = f"{subline.rstrip()} {many(ongoing, 'more problem')} {'is' if ongoing == 1 else 'are'} yours to fix."
     links = {p["signature"]: p["id"] for p in data["proposals"] if p["author"] == "rules" and "signature" in p}
     titles = {p["id"]: p["title"] for p in data["proposals"]}
     key = data["key"]
@@ -88,9 +160,11 @@ def overview(data: dict[str, Any], drawn: int = 60) -> dict[str, Any]:
         "chartnote": ("Each block is one session, oldest on the left." + (f" The latest {drawn} of {total} are drawn." if total > drawn else "")) if total else "",
         "rows": [
             {"title": p["title"], "count": many(len(p["tasks"]), "session"), "recurring": p["recurring"], "tasks": p["tasks"], "proposal": links.get(p["signature"]) if p["recurring"] else None}
-            for p in sorted(data["problems"], key=lambda p: not p["recurring"])
+            for p in sorted(listed, key=lambda p: not p["recurring"])
         ],
-        "proposals": [{"id": p["id"], "title": p["title"], "state": _state(p), "short": p.get("problem") or p.get("statement") or p.get("reason") or ""} for p in data["proposals"]],
+        "yours": mine,
+        "yoursnote": YOURS if mine else "Nothing here. A problem appears when the same failure shows up in two separate sessions and no agent can fix it, such as being logged out.",
+        "proposals": [{"id": p["id"], "title": p["title"], "kind": kind(p), "state": _state(p), "short": p.get("problem") or p.get("statement") or p.get("reason") or ""} for p in data["proposals"]],
         "skills": [[f"{s['name']}, version {s['version']}", _skill_use(s["performance"])] for s in data["skills"]] or [["None yet. Only skills you approve appear here.", ""]],
         "servers": [[f"{s['name']}, version {s['version']}", _server_use(s)] for s in data["servers"]] or [["None yet. Only servers you approve appear here.", ""]],
         "knowledge": [[k["statement"], ""] for k in data["knowledge"]] or [["None yet. Only facts you approve appear here.", ""]],
@@ -99,6 +173,38 @@ def overview(data: dict[str, Any], drawn: int = 60) -> dict[str, Any]:
         "activity": [[_activity(a, titles), a["at"]] for a in data["audit"]],
         "integrity": "The record was altered" if data["integrity"] else f"Record intact. Key {key['fingerprint']}" if key else "Record intact. No owner key yet",
     }
+
+
+YOURS = (
+    "AEF cannot fix these, and neither can your agent. AEF keeps the record and suggests what you can do. There is nothing to approve. "
+    f"One is marked “No longer seen” by itself after {engine.QUIET_SESSIONS} later sessions without the error, or {engine.QUIET_DAYS} days. If the error returns, so does the problem."
+)
+
+
+def _logged(e: dict[str, Any]) -> dict[str, Any]:
+    texts = ([["cmd", e["command"]]] if e["command"] else []) + [["", e["excerpt"] or "(no output)"]]
+    return {"texts": texts, "note": f"{day(e['started_at'])}, {e['path'].split('/')[-1]} line {e['line']}. ", "check": "", "good": True}
+
+
+def yours(problems: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Recurring problems only the owner can fix. Those that still happen come first."""
+    found = []
+    for p in problems:
+        if not (p["recurring"] and p["owner"]):
+            continue
+        host = HOST_NAMES.get(p["last_host"]) or str(p["last_host"])
+        later = many(p["since"], f"later {host} session") + (f" that used {p['program']}" if p["program"] else "")
+        found.append({
+            "title": p["title"],
+            "quiet": p["quiet"],
+            "state": "No longer seen" if p["quiet"] else "Still happening",
+            "count": many(len(p["tasks"]), "session"),
+            "seen": f"{many(p['occurrences'], 'time')} in {many(len(p['tasks']), 'session')}. Last on {day(p['last_seen'])} in {host}. " + (f"Not seen in {later}." if p["since"] else f"There is no later {host} session{f' that used {p["program"]}' if p['program'] else ''}, so nobody knows yet whether it is gone."),
+            "suggestion": p["suggestion"],
+            "tasks": p["tasks"],
+            "log": [_logged(e) for e in p["latest"]],
+        })  # fmt: skip
+    return sorted(found, key=lambda p: p["quiet"])
 
 
 VERDICTS = {
@@ -164,9 +270,14 @@ def results(report: dict[str, Any] | None) -> list[dict[str, Any]]:
         about = {"skill": f"the skill {x['subject']}", "method": f"the method {x['subject']}"}.get(x["kind"], "the settings")
         winner = x["summary"]["winner"]
         experiments.append([f"{x['id']}: {about}, {f'{winner} won' if winner else 'nothing beat today'}", trial(x)])
-    ways = [[m["about"], (f"Method version {m['version']}, approved by you." + (f" It did not work last time, so the built-in way stepped in: {m['problem']}" if m["problem"] else "")) if m["version"] else "The built-in way."] for m in report["methods"]]
+    ways = [
+        [m["about"], (f"Method version {m['version']}, approved by you." + (f" It did not work last time, so the built-in way stepped in: {m['problem']}" if m["problem"] else "")) if m["version"] else "The built-in way."]
+        for m in report["methods"]
+    ]
     h = report["history"]
-    ways.append([f"Methods are judged on {many(h['sessions'], 'past session')}", f"History version {h['version']}, {day(h['first'])} to {day(h['last'])}."] if h else ["No history signed yet", "Methods are only judged on past sessions you signed."])
+    ways.append(
+        [f"Methods are judged on {many(h['sessions'], 'past session')}", f"History version {h['version']}, {day(h['first'])} to {day(h['last'])}."] if h else ["No history signed yet", "Methods are only judged on past sessions you signed."]
+    )
     return [
         {"head": "Sessions by month", "items": months or [["Nothing measured yet. Run: aef ingest", ""]]},
         {"head": "Did approved changes help?", "items": [[e["title"], effect(e)] for e in report["effects"]] or [["No approved change is in use yet.", ""]]},
@@ -202,7 +313,7 @@ def _activity(record: dict[str, Any], titles: dict[str, str]) -> str:
 
 def card(p: dict[str, Any]) -> dict[str, Any]:
     """The words for service.proposal(): facts as [name, value], proof as headings and boxes, and what each decision does."""
-    return {"state": _state(p), "facts": [[name, value] for name, value in _facts(p) if value], "proof": _proof(p), "actions": [_action(p, action) for action in ACTIONS.get(p["status"], ())]}
+    return {"kind": kind(p), "state": _state(p), "next": following(p), "facts": [[name, value] for name, value in _facts(p) if value], "proof": _proof(p), "actions": [_action(p, action) for action in ACTIONS.get(p["status"], ())]}
 
 
 def _action(p: dict[str, Any], action: str) -> dict[str, str]:
@@ -216,7 +327,82 @@ def _action(p: dict[str, Any], action: str) -> dict[str, str]:
         text = "The agent stops using this skill. Revoking brings it back."
     else:
         text = WORDS[p["kind"]]
-    return {"action": action, "label": _capital(action), "head": f"{_capital(action)}: {p['title']}", "text": text}
+    label = f"{_capital(action)} {kind(p)['noun']}"
+    return {"action": action, "label": label, "head": f"{label}: {p['title']}", "text": text}
+
+
+def following(p: dict[str, Any]) -> dict[str, Any] | None:
+    """What the owner does after approving: steps, and a message for the agent when it has work to do. AEF starts none of this by itself."""
+    if p["status"] not in ("proposed", "approved"):
+        return None
+    approved = p["status"] == "approved"
+    steps, message = _steps(p, "Send your agent the message below." if approved else "Send your agent the message that appears here after you approve.")
+    return {"head": "What to do now" if approved else "If you approve", "steps": steps if approved else [_action(p, "approve")["text"], *steps], "message": message if approved else ""}
+
+
+def _steps(p: dict[str, Any], send: str) -> tuple[list[str], str]:
+    nothing = "You have nothing more to do."
+    match p["kind"]:
+        case "improvement":
+            return _carry_out(p, send)
+        case "mcp-install":
+            return [
+                f"{send} It then tests the server in a closed container.",
+                "If the test passes, it files a second proposal, “MCP server to use”. Your agent gets the tools only when you approve that one too.",
+            ], f"I approved {p['id']}. Test the server {p['server']} with test_mcp_server. If it passes, propose it with propose_mcp_registration."
+        case "mcp" if p["action"] != "remove" and p["permissions"]["secrets"]:
+            return [f"Give it its secret, unless you did before. In a terminal, run: aef server secret {name}" for name in p["permissions"]["secrets"]], ""
+        case "skill" if p["action"] != "deprecate":
+            return [f"{nothing} Only Pi loads approved skills. After five more sessions, this shows whether it helped: aef effect {p['id']}"], ""
+        case "benchmark":
+            return [f"Nothing is compared until you ask for it. {send} Comparing costs model usage."], (
+                f"I approved the tests in {p['id']}. Write better versions of the skill {p['skill']} and compare them with compare_skill_candidates. Ask me first which model to use, because it costs money."
+            )
+        case "history":
+            return [f"Nothing is compared until you ask for it. {send} Comparing is free."], (
+                f"I approved the history in {p['id']}. Write better methods for AEF and compare them with compare_methods. Propose a winner with promote_candidate."
+            )
+        case _:
+            return [nothing], ""
+
+
+def _carry_out(p: dict[str, Any], send: str) -> tuple[list[str], str]:
+    """Who makes the fix depends on what the fix is. The agent's own ideas can be anything, so there the owner looks first."""
+    again = "To see whether it worked, look at the failures by session later. This one should stop showing up."
+    start = f"I approved the AEF idea {p['id']}, “{p['title']}”. Look it up with list_improvement_proposals and read its failures with review_past_failures. "
+    fact = "file it as a fact with update_knowledge, and tell me when it waits for my approval."
+    if p["author"] == "agent":
+        return [
+            "Read “What to do about it”. If only you can do that, such as installing a program or logging in, do it. Then you are done.",
+            f"Otherwise: {_lower(send)} It makes the fix and files it as a new proposal.",
+            "Approve that new proposal. Only then is the fix in use.",
+            again,
+        ], start + "Carry out the solution it names with the AEF tools: create_skill for a way of working, update_knowledge for a fact, discover_mcp for a missing tool. If it needs something only I can do, tell me exactly what."
+    match p["type"]:
+        case "skill":
+            return [f"{send} It writes a skill and files it as a new proposal.", "Read the skill and its test result, and approve it. Only then is the fix in use. Only Pi loads approved skills.", again], (
+                start + "Then write a short skill that prevents them, with tests, and file it with create_skill. Ask me first which model to test it with, because tests cost money."
+            )
+        case "knowledge":
+            return [
+                f"{send} It writes down the fact and files it as a new proposal.",
+                "Read the fact and approve it. Only then is the fix in use.",
+                again,
+            ], start + "Then write down in one or two sentences what you should know to prevent them, " + fact
+        case "capability" if p["signature"].startswith("missing-command:"):
+            return [
+                "Install the program yourself. Then you are done, and can skip the next step.",
+                f"Or, to do without it: {_lower(send)} It looks for a replacement and files that as a fact. Approve the fact to put it to use.",
+                again,
+            ], start + "I do not want to install the program. Find out what on this machine does the same job, " + fact
+        case "capability":
+            return [f"{send} It looks for a tool that does this job and files what it finds as a new proposal.", "Read that proposal and approve it. Only then is the fix in use.", again], (
+                start + "If a tool you already have does the same job, file that as a fact with update_knowledge. If none does, look for an MCP server with discover_mcp and propose it with propose_mcp_installation."
+            )
+        case _:
+            return [f"{send} It looks for the cause and files a fix as a new proposal.", "Read that proposal and approve it. An idea installs nothing, a skill or a fact is put to use.", again], (
+                start + "Tell me what causes them. Then file a fix: create_skill for a way of working, update_knowledge for a fact, or tell me what I have to change myself."
+            )
 
 
 def rights(permissions: dict[str, Any]) -> str:
@@ -274,7 +460,13 @@ def _about(p: dict[str, Any]) -> list[tuple[str, str | None]]:
         case "history":
             return [("Why", p["reason"]), ("Sessions", f"{len(p['sessions'])}, from {day(p['first'])} to {day(p['last'])}"), ("Version", str(p["history_version"]))]
         case "method":
-            return [("Why", p["reason"]), ("What it chooses", p["title"].partition(": ")[2].capitalize()), ("What it may use", "Nothing but the question it is given: no network, no files, no secrets"), ("How many were tried", f"{many(p['tries'], 'candidate')} on the same past sessions. The more are tried, the likelier one wins by luck." if p["tries"] > 1 else None), ("Version", str(p["method_version"]))]
+            return [
+                ("Why", p["reason"]),
+                ("What it chooses", p["title"].partition(": ")[2].capitalize()),
+                ("What it may use", "Nothing but the question it is given: no network, no files, no secrets"),
+                ("How many were tried", f"{many(p['tries'], 'candidate')} on the same past sessions. The more are tried, the likelier one wins by luck." if p["tries"] > 1 else None),
+                ("Version", str(p["method_version"])),
+            ]
         case "mcp-install":
             e, s = p["evaluation"], p["source"]
             advice = {"avoid": "Avoid it", "look closely": "Look closely", "no concerns found": "No concerns found. That is not proof that it is safe."}[e["advice"]]
@@ -391,8 +583,7 @@ def _proof(p: dict[str, Any]) -> list[dict[str, Any]]:
         head(f"Proof: the latest {len(p['proof'])} of {len(p['evidence'])}" if len(p["evidence"]) > len(p["proof"]) else f"Proof: {many(len(p['proof']), 'recorded failure')}")
     for e in p["proof"]:
         good = e["source"] == "matches the session file"
-        texts = ([["cmd", e["command"]]] if e["command"] else []) + [["", e["excerpt"] or "(no output)"]]
-        out.append({"texts": texts, "note": f"{day(e['started_at'])}, {e['path'].split('/')[-1]} line {e['line']}. ", "check": f"{'Checked: it' if good else 'Warning: this'} {e['source']}.", "good": good})
+        out.append(_logged(e) | {"check": f"{'Checked: it' if good else 'Warning: this'} {e['source']}.", "good": good})
     for m in p["remembered"]:
         box(f"{m['id']}\n{m['title']}\n{m['body']}")
     return out

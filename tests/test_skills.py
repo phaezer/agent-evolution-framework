@@ -8,6 +8,7 @@ from typing import Any
 import psycopg
 import pytest
 
+from aef import cli
 from aef.core.governance.keys import WrongPassphrase
 from aef.core.skills.rules import parse_skill, verdict
 from aef.demo import PASSPHRASE
@@ -224,3 +225,12 @@ def test_a_running_test_is_visible(service: Service) -> None:
     run_trial(service, draft(service), "x/y", 1, run=fake(True), say=lambda _: states.append(running(service.home)))
     assert states == [True, True]
     assert not running(service.home)
+
+
+def test_a_file_that_cannot_be_used_is_named(tmp_path: Path) -> None:
+    missing, broken, binary = tmp_path / "missing.json", tmp_path / "broken.json", tmp_path / "binary.json"
+    broken.write_text("{bad")
+    binary.write_bytes(b"\xff\xfe")
+    for file, why in ((missing, "No such file"), (broken, "not valid JSON"), (binary, "not plain text")):
+        with pytest.raises(ValueError, match=f"{file.name}.*{why}"):
+            cli._json(file)

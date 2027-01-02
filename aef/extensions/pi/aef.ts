@@ -3,7 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { DynamicBorder, getAgentDir, getSelectListTheme, type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import { SelectList, truncateToWidth, wrapTextWithAnsi, type SelectItem } from "@earendil-works/pi-tui";
 
 // The `aef` of the same install: a virtual environment or pipx first, then a source checkout, then PATH.
 const here = dirname(fileURLToPath(import.meta.url));
@@ -50,6 +51,77 @@ function split(line: string): string[] {
   return (line.match(/(?:"[^"]*"|'[^']*'|[^\s"']|["'])+/g) ?? []).map((word) => word.replace(/"([^"]*)"|'([^']*)'/g, (_, double, single) => double ?? single));
 }
 
+type Todo = { id: string; label: string; title: string; facts: [string, string][]; filed: string[]; steps: string[]; message: string };
+
+// A list to choose from below a text. The text scrolls, so that all of it can be read in a small window before the answer.
+function choose(ctx: ExtensionCommandContext, title: string, body: [string, string][], question: string, items: SelectItem[]): Promise<string | undefined> {
+  if (ctx.mode !== "tui") {
+    const label = (item: SelectItem) => (item.description ? `${item.label}  ${item.description}` : item.label);
+    return ctx.ui.select([title, ...body.map(([name, text]) => `${name}\n${text}`), question].filter(Boolean).join("\n\n"), items.map(label)).then((picked) => items.find((item) => label(item) === picked)?.value);
+  }
+  return ctx.ui.custom<string | undefined>((tui, theme, keys, done) => {
+    const border = new DynamicBorder((text: string) => theme.fg("accent", text));
+    const list = new SelectList(items, 8, getSelectListTheme(), { maxPrimaryColumnWidth: 60 });
+    list.onSelect = (item) => done(item.value);
+    list.onCancel = () => done(undefined);
+    let top = 0;
+    let page = 1;
+    return {
+      capturesViewportInput: true,
+      invalidate: () => list.invalidate(),
+      handleInput(data: string) {
+        if (body.length && keys.matches(data, "tui.select.pageDown")) top += page;
+        else if (body.length && keys.matches(data, "tui.select.pageUp")) top -= page;
+        else list.handleInput(data);
+        tui.requestRender();
+      },
+      render(width: number) {
+        const wrap = (text: string) => wrapTextWithAnsi(text, Math.max(10, width - 2)).map((line) => ` ${line}`);
+        const text = body.flatMap(([name, value]) => [...wrap(theme.fg("muted", name)), ...value.split("\n").flatMap(wrap), ""]);
+        const head = [...wrap(theme.fg("accent", theme.bold(title))), ""];
+        const choices = [...(question ? ["", ...wrap(theme.bold(question))] : []), ...list.render(width)];
+        page = Math.max(3, tui.terminal.rows - head.length - choices.length - 8);
+        top = Math.max(0, Math.min(top, text.length - page));
+        const more = text.length > page ? `${top + 1}-${Math.min(top + page, text.length)} of ${text.length} lines, page up/down to read  ` : "";
+        const hint = theme.fg("dim", ` ${more}↑↓ choose  enter select  esc ${body.length ? "back" : "close"}`);
+        return [...border.render(width), ...head, ...text.slice(top, top + page), ...choices, "", hint, ...border.render(width)].map((line) => truncateToWidth(line, width));
+      },
+    };
+  });
+}
+
+// "/aef todo": pick something the owner approved, read it, and hand its message to this agent. Nothing is sent without a yes.
+async function todo(pi: ExtensionAPI, ctx: ExtensionCommandContext, only?: string) {
+  const done = await pi.exec(program, ["todo", "--json"], { timeout: 30000 });
+  if (done.code !== 0) return ctx.ui.notify(done.stderr.trim() || "AEF could not read what you approved.", "error");
+  const agent: Todo[] = JSON.parse(done.stdout);
+  if (!agent.length) return ctx.ui.notify("No approved change waits for this agent.", "info");
+  if (only && !agent.some((item) => item.id === only)) return ctx.ui.notify(`${only} has no message for an agent. /aef todo lists what has one.`, "warning");
+  for (;;) {
+    const id = only ?? (await choose(ctx, "Approved, and waiting for an agent", [], "", agent.map((item) => ({ value: item.id, label: `${item.label}: ${item.title}`, description: item.filed.length ? `${item.id}, a fix was filed` : item.id }))));
+    const item = agent.find((one) => one.id === id);
+    if (!item) return;
+    const body: [string, string][] = [
+      ...(item.filed.length ? [["Already filed for the same failures", item.filed.join("\n")] as [string, string]] : []),
+      ...item.facts.slice(0, 1),
+      ["Message to send", item.message],
+      ...item.facts.slice(1),
+      ["What happens next", item.steps.map((step, n) => `${n + 1}. ${step}`).join("\n")],
+    ];
+    const answer = await choose(ctx, `${item.label}: ${item.title} (${item.id})`, body, "Send this message to this agent, so that it makes the change?", [
+      { value: "yes", label: "Yes, send it" },
+      { value: "no", label: only ? "No, close" : "No, back to the list" },
+    ]);
+    if (answer === "yes") {
+      const idle = ctx.isIdle();
+      pi.sendUserMessage(item.message, idle ? undefined : { deliverAs: "followUp" });
+      if (!idle) ctx.ui.notify("The agent gets the message when it is done with its current work.", "info");
+      return;
+    }
+    if (only) return;
+  }
+}
+
 function slash(pi: ExtensionAPI) {
   let known: Promise<string[]> | undefined;
   const commands = () => (known ??= pi.exec(program, ["--help"], { timeout: 10000 }).then((help) => help.stdout.match(/\{([\w,-]+)\}/)?.[1].split(",") ?? [], () => []));
@@ -66,6 +138,7 @@ function slash(pi: ExtensionAPI) {
         ctx.ui.notify(`Run this in a terminal of your own: aef ${line}`, "warning");
         return;
       }
+      if (words[0] === "todo" && words.length < 3 && !words[1]?.startsWith("-") && ctx.hasUI) return todo(pi, ctx, words[1]);
       if (words.length && (await commands()).includes(words[0])) {
         ctx.ui.setStatus("aef", `aef ${words[0]} is running`);
         const done = await pi.exec(program, words).finally(() => ctx.ui.setStatus("aef", undefined));
@@ -118,8 +191,10 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("before_agent_start", async (event) => {
     // Memory is a help, never a blocker: a failure or a slow answer leaves the prompt as it was.
+    // A run that an extension's own message starts has no prompt.
+    const prompt = "prompt" in event ? event.prompt : "";
     const [found] = await Promise.all([
-      event.prompt?.trim() ? pi.exec(program, ["recall", "--host", "pi", "--", event.prompt.slice(0, 4000)], { timeout: 5000 }).catch(() => undefined) : undefined,
+      prompt?.trim() ? pi.exec(program, ["recall", "--host", "pi", "--", prompt.slice(0, 4000)], { timeout: 5000 }).catch(() => undefined) : undefined,
       refresh(),
     ]);
     const names = [...servers.keys()].map((name) => `aef-${name}`);

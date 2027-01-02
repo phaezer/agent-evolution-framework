@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>What keeps going wrong</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23c2371c' d='M0 3h2v2H0zm3 0h2v2H3zm3 0h2v2H6z'/%3E%3C/svg%3E">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/page.css">
 </head>
 <body>
 <header class="bar">
-  <span class="name">Agent Evolution Framework</span>
+  <span class="name"><img src="/static/logo.svg" alt="" width="32" height="32">Agent Evolution Framework</span>
   <span id="integrity" class="integrity" role="status"></span>
 </header>
 <main id="main" aria-busy="true">
@@ -33,8 +33,12 @@
     <div class="sectionhead"><h2 id="charthead">Failures by session</h2><p id="chartnote"></p></div>
     <div id="rows"></div>
   </section>
+  <section id="yourswrap" aria-labelledby="yourshead" hidden>
+    <div class="sectionhead"><h2 id="yourshead">Yours to fix</h2><p id="yoursnote"></p></div>
+    <div id="yours"></div>
+  </section>
   <section aria-labelledby="prophead">
-    <div class="sectionhead"><h2 id="prophead">Waiting for you</h2><p>Approving a skill puts it to use. Approving an idea only allows work on it.</p></div>
+    <div class="sectionhead"><h2 id="prophead">Waiting for you</h2><p>The label says what you would approve. A filled label means it is put to use. An outlined one means nothing your agent uses changes yet.</p></div>
     <p id="told" class="formerror" role="alert" hidden></p>
     <div id="waiting"></div>
     <div id="decidedwrap" hidden><h2>Decided</h2><div id="decided"></div></div>
