@@ -22,13 +22,13 @@ Some nonzero exits are normal work: a search with no match, a failing test. They
 
 This table uses the default of two sessions. The setting [`min_tasks`](configuration.md#settings) can raise that number, never lower it.
 
-| Class | When |
-|---|---|
-| Temporary failure | One session, and it recovered or came from the environment |
-| Isolated knowledge gap | One session, and it did not recover |
-| Recurring procedural problem | Two or more sessions, something the agent does |
-| Missing executable capability | Two or more sessions, a command or tool that is not there |
-| Systemic limitation | Two or more sessions, something around the agent: login, network, limits |
+| Class                         | When                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| Temporary failure             | One session, and it recovered or came from the environment               |
+| Isolated knowledge gap        | One session, and it did not recover                                      |
+| Recurring procedural problem  | Two or more sessions, something the agent does                           |
+| Missing executable capability | Two or more sessions, a command or tool that is not there                |
+| Systemic limitation           | Two or more sessions, something around the agent: login, network, limits |
 
 AEF counts sessions, not errors. Ten retries in one session count once. A forked or resumed session holds copies of old calls, and AEF recognises those by their ids and does not count them again.
 
@@ -44,9 +44,9 @@ AEF counts sessions, not errors. Ten retries in one session count once. A forked
 - Two corrections count as the same only when their first 12 words match.
 - `evaluate_approach` compares counts from different tasks. It is not a controlled test, and it gives no verdict unless each side has at least 5 calls.
 
-## Where the ideas come from
+## Inspiration
 
-These papers shaped the design. Only their abstracts were read.
+The following papers served as inspiration for AEF's reflection system:
 
 - [Reflexion](https://arxiv.org/abs/2303.11366): keep lessons in words between attempts.
 - [Self-Refine](https://arxiv.org/abs/2303.17651): improve through feedback and revision.

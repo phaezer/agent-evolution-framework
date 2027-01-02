@@ -18,25 +18,28 @@ def test_jsonl_sessions_replay_mutations_and_skip_legacy_copies(tmp_path: Path) 
     folder = tmp_path / "workspaceStorage" / "workspace-1" / "chatSessions"
     folder.mkdir(parents=True)
     first = request("Try the command", 1767225600000)
-    first["response"] = [{
-        "kind": "toolInvocationSerialized",
-        "toolCallId": "call-1",
-        "toolId": "run_in_terminal",
-        "isComplete": True,
-        "startedAt": 1767225600000,
-        "completedAt": 1767225600250,
-        "toolSpecificData": {
-            "commandLine": {"original": "missing-tool"},
-            "output": {"text": "old output"},
-            "state": {"exitCode": 127},
+    first["response"] = [
+        {
+            "kind": "toolInvocationSerialized",
+            "toolCallId": "call-1",
+            "toolId": "run_in_terminal",
+            "isComplete": True,
+            "startedAt": 1767225600000,
+            "completedAt": 1767225600250,
+            "toolSpecificData": {
+                "commandLine": {"original": "missing-tool"},
+                "output": {"text": "old output"},
+                "state": {"exitCode": 127},
+            },
         },
-    }, {
-        "kind": "toolInvocationSerialized",
-        "toolCallId": "call-2",
-        "toolId": "read_file",
-        "isComplete": True,
-        "resultError": {"code": "canceled", "message": "Canceled"},
-    }]
+        {
+            "kind": "toolInvocationSerialized",
+            "toolCallId": "call-2",
+            "toolId": "read_file",
+            "isComplete": True,
+            "resultError": {"code": "canceled", "message": "Canceled"},
+        },
+    ]
     second = request("Stop here", 1767225660000)
     second["modelState"] = {"value": "Cancelled"}
     state = {"sessionId": "chat-1", "creationDate": 1767225600000, "workingDirectory": "file:///workspace", "requests": [first]}
@@ -75,19 +78,29 @@ def test_legacy_json_and_global_storage_sessions_are_discovered(tmp_path: Path) 
     user = tmp_path / "User"
     legacy = user / "workspaceStorage" / "workspace-1" / "chatSessions"
     legacy.mkdir(parents=True)
-    (legacy / "legacy.json").write_text(json.dumps({
-        "sessionId": "legacy",
-        "creationDate": 1767225600000,
-        "workingDirectory": "/workspace",
-        "requests": [request("Hello", 1767225600000)],
-    }), encoding="utf-8")
+    (legacy / "legacy.json").write_text(
+        json.dumps(
+            {
+                "sessionId": "legacy",
+                "creationDate": 1767225600000,
+                "workingDirectory": "/workspace",
+                "requests": [request("Hello", 1767225600000)],
+            }
+        ),
+        encoding="utf-8",
+    )
     global_sessions = user / "globalStorage" / "emptyWindowChatSessions"
     global_sessions.mkdir(parents=True)
-    (global_sessions / "empty.json").write_text(json.dumps({
-        "sessionId": "empty",
-        "creationDate": 1767225600000,
-        "requests": [request("Quick chat", 1767225600000)],
-    }), encoding="utf-8")
+    (global_sessions / "empty.json").write_text(
+        json.dumps(
+            {
+                "sessionId": "empty",
+                "creationDate": 1767225600000,
+                "requests": [request("Quick chat", 1767225600000)],
+            }
+        ),
+        encoding="utf-8",
+    )
 
     source = GitHubCopilotChatAdapter(user)
     assert len(source.discover()) == 2

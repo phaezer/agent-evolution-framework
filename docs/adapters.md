@@ -1,17 +1,17 @@
 # Adapters
 
-An adapter teaches AEF to read one host's session files. It turns them into a `Session`, so the rest of AEF never sees the host's format.
+An adapter teaches AEF to read the host's session files. It turns them into a `Session`, so the rest of AEF never sees the host's format.
 
 ## Supported hosts
 
-| Host | Reads | Status |
-|---|---|---|
-| Pi | `~/.pi/agent/sessions`, JSONL version 3 | Used on real sessions. Has an extension |
-| Claude Code | `~/.claude/projects` | Used on real sessions. Approved servers are added to its settings |
-| OpenCode | `~/.local/share/opencode`: `opencode*.db`, and `storage/` from older versions | Used on real sessions in `storage/`. The database is tested against a copy of the tables in OpenCode 2.1.3. Approved servers are added to `opencode.json` |
-| GitHub Copilot Chat (VS Code) | VS Code `User/workspaceStorage` and global chat-session folders; JSONL mutation logs and older JSON files | Read-only. Tests use fixtures matching VS Code's storage format. Approved servers go in Copilot's user `mcp-config.json` |
+| Host                          | Reads                                                                                                     | Status                                                                                                                                                    |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pi                            | `~/.pi/agent/sessions`, JSONL version 3                                                                   | Used on real sessions. Has an extension                                                                                                                   |
+| Claude Code                   | `~/.claude/projects`                                                                                      | Used on real sessions. Approved servers are added to its settings                                                                                         |
+| OpenCode                      | `~/.local/share/opencode`: `opencode*.db`, and `storage/` from older versions                             | Used on real sessions in `storage/`. The database is tested against a copy of the tables in OpenCode 2.1.3. Approved servers are added to `opencode.json` |
+| GitHub Copilot Chat (VS Code) | VS Code `User/workspaceStorage` and global chat-session folders; JSONL mutation logs and older JSON files | Read-only. Tests use fixtures matching VS Code's storage format. Approved servers go in Copilot's user `mcp-config.json`                                  |
 
-Codex and CodeCompanion are not supported. Any MCP client can still [use AEF's tools](getting-started.md#another-mcp-client).
+Codex and CodeCompanion are not currently supported. Any MCP client can still [use AEF's tools](getting-started.md#another-mcp-client).
 
 To read another folder, set the variables in [Configuration](configuration.md#environment-variables).
 
@@ -47,15 +47,15 @@ Recent OpenCode versions, such as 2.1.3, keep sessions in a SQLite database, `op
 3. If it can use approved MCP servers, add its name to `HOSTS` in `aef/core/mcp/rules.py` and to `Hosts` in `aef/mcp/self_evolution/server.py`.
 4. Test it with a small file in the host's format.
 
-| Method | Returns |
-|---|---|
-| `discover()` | Every session file |
-| `parse(path)` | A `Session`, or `None` |
-| `skills()` | Installed skills |
-| `slash_file()` | Where the host looks for the text behind `/aef`, or `None` |
-| `run_task(...)` | The result of one task, done in a container. Raises `ValueError` if the host cannot do that |
-| `registered_servers(home)` | Names of the `aef-...` servers in the host's own settings that belong to this data folder |
-| `add_server(...)`, `remove_server(name)` | Nothing. They change the host's own settings |
+| Method                                   | Returns                                                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `discover()`                             | Every session file                                                                          |
+| `parse(path)`                            | A `Session`, or `None`                                                                      |
+| `skills()`                               | Installed skills                                                                            |
+| `slash_file()`                           | Where the host looks for the text behind `/aef`, or `None`                                  |
+| `run_task(...)`                          | The result of one task, done in a container. Raises `ValueError` if the host cannot do that |
+| `registered_servers(home)`               | Names of the `aef-...` servers in the host's own settings that belong to this data folder   |
+| `add_server(...)`, `remove_server(name)` | Nothing. They change the host's own settings                                                |
 
 Three rules:
 

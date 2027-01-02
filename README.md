@@ -8,13 +8,26 @@
 [![Python version](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fphaezer%2Fagent-evolution-framework%2Fmain%2Fpyproject.toml)](https://github.com/phaezer/agent-evolution-framework/blob/main/pyproject.toml)
 [![License: MIT](https://img.shields.io/github/license/phaezer/agent-evolution-framework)](https://github.com/phaezer/agent-evolution-framework/blob/main/LICENSE)
 
-AEF reads what your coding agent really did and finds the failures that keep coming back, each with the log lines that prove it. It proposes a fix only when the same failure shows up in two or more separate sessions, and only you can approve a proposal.
+AEF reads what your coding agent did and finds the failures that keep coming back, each with the log lines that prove it. It proposes a fix only when the same failure shows up in two or more separate sessions, and only you can approve a proposal.
 
 It reads the sessions of Pi, Claude Code, OpenCode, and GitHub Copilot Chat in VS Code. No skill, tool or setting changes without your approval. Your session data is stored on this machine. [How it works](https://phaezer.github.io/agent-evolution-framework/#how-it-works) lists what uses the internet.
 
+### Inspiration
+
+The following papers served as inspiration for AEF's core functionality and reflection system
+
+- [Reflexion](https://arxiv.org/abs/2303.11366): keep lessons in words between attempts.
+- [Self-Refine](https://arxiv.org/abs/2303.17651): improve through feedback and revision.
+- [SAGE](https://arxiv.org/abs/2609.36043): accepting every edit that raises an average lets new faults in.
+
 ## Start
 
-You need Docker and git, on macOS or Linux. Run **one** of these commands to install AEF:
+```markdown
+> [!NOTE]
+> AEF Currently only supports MacOS and Linux.
+```
+
+Ensure Docker and git are installed, then run **one** of these commands to install AEF:
 
 ```bash
 brew install phaezer/tap/agent-evolution-framework
@@ -31,11 +44,16 @@ aef ingest           # read your sessions, the files are never changed
 aef ui up            # opens http://localhost:8377
 ```
 
-The package named `aef` on PyPI is a different project.
+```markdown
+> [!NOTE]
+> The package named `aef` on PyPI is a different project.
+```
 
-To look around without your own data, run `aef demo` after `aef up`.
+To test AEF with dummy data, run `aef demo` after `aef up`.
 
-To connect Pi: `pi install "$(aef extension)"`. For Claude Code, OpenCode, GitHub Copilot Chat and other clients, see [Get started](https://phaezer.github.io/agent-evolution-framework/getting-started/#connect-your-agent).
+To connect Pi: `pi install "$(aef extension)"`.
+
+For Claude Code, OpenCode, GitHub Copilot Chat and other clients, see [Get started](https://phaezer.github.io/agent-evolution-framework/getting-started/#connect-your-agent).
 
 ## Good to know
 
@@ -46,12 +64,18 @@ To connect Pi: `pi install "$(aef extension)"`. For Claude Code, OpenCode, GitHu
 
 ## Documentation
 
-Everything is at <https://phaezer.github.io/agent-evolution-framework/>:
+Full documentation can be found at <https://phaezer.github.io/agent-evolution-framework/>:
 
 - [Get started](https://phaezer.github.io/agent-evolution-framework/getting-started/): install, connect your agent, back up, update, remove
 - [Review and approve](https://phaezer.github.io/agent-evolution-framework/review/): the page, the terminal view, Touch ID, SSH
 - [Skills](https://phaezer.github.io/agent-evolution-framework/skills/), [MCP servers](https://phaezer.github.io/agent-evolution-framework/mcp-servers/) and [Experiments](https://phaezer.github.io/agent-evolution-framework/experiments/)
 - [Commands](https://phaezer.github.io/agent-evolution-framework/commands/) and [Configuration](https://phaezer.github.io/agent-evolution-framework/configuration/)
+
+## TODO
+
+- [ ] Add support for Windows
+- [ ] Add support for CodeCompanion
+- [ ] Add support for Codex
 
 ## License
 
