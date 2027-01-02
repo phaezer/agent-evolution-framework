@@ -1,3 +1,5 @@
+![](assets/logo.svg){ width="96" height="96" }
+
 # Agent Evolution Framework
 
 AEF helps your coding agent stop repeating its mistakes. It reads the session files your agent already writes, finds failures that come back, and suggests a fix with the log lines that prove the problem. You decide which fixes are used.

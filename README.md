@@ -1,4 +1,12 @@
+<img src="https://raw.githubusercontent.com/phaezer/agent-evolution-framework/main/docs/assets/logo.svg" alt="" width="96" height="96">
+
 # Agent Evolution Framework (AEF)
+
+[![CI](https://github.com/phaezer/agent-evolution-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/phaezer/agent-evolution-framework/actions/workflows/ci.yml)
+[![Docs](https://github.com/phaezer/agent-evolution-framework/actions/workflows/docs.yml/badge.svg?branch=main)](https://phaezer.github.io/agent-evolution-framework/)
+[![PyPI version](https://img.shields.io/pypi/v/agent-evolution-framework)](https://pypi.org/project/agent-evolution-framework/)
+[![Python version](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fphaezer%2Fagent-evolution-framework%2Fmain%2Fpyproject.toml)](https://github.com/phaezer/agent-evolution-framework/blob/main/pyproject.toml)
+[![License: MIT](https://img.shields.io/github/license/phaezer/agent-evolution-framework)](https://github.com/phaezer/agent-evolution-framework/blob/main/LICENSE)
 
 AEF reads what your coding agent really did and finds the failures that keep coming back, each with the log lines that prove it. It proposes a fix only when the same failure shows up in two or more separate sessions, and only you can approve a proposal.
 
