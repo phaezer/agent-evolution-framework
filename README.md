@@ -12,6 +12,10 @@ AEF reads what your coding agent did and finds the failures that keep coming bac
 
 It reads the sessions of Pi, Claude Code, OpenCode, and GitHub Copilot Chat in VS Code. No skill, tool or setting changes without your approval. Your session data is stored on this machine. [How it works](https://phaezer.github.io/agent-evolution-framework/#how-it-works) lists what uses the internet.
 
+<img src="https://raw.githubusercontent.com/phaezer/agent-evolution-framework/main/docs/assets/review-page.png" alt="The review page with made-up data: failures by session, a problem only you can fix, and two ideas and a skill that wait for approval" width="800">
+
+*The review page, with made-up data.*
+
 ### Inspiration
 
 The following papers served as inspiration for AEF's core functionality and reflection system
