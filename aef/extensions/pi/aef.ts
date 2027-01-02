@@ -191,8 +191,10 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("before_agent_start", async (event) => {
     // Memory is a help, never a blocker: a failure or a slow answer leaves the prompt as it was.
+    // A run that an extension's own message starts has no prompt.
+    const prompt = "prompt" in event ? event.prompt : "";
     const [found] = await Promise.all([
-      event.prompt?.trim() ? pi.exec(program, ["recall", "--host", "pi", "--", event.prompt.slice(0, 4000)], { timeout: 5000 }).catch(() => undefined) : undefined,
+      prompt?.trim() ? pi.exec(program, ["recall", "--host", "pi", "--", prompt.slice(0, 4000)], { timeout: 5000 }).catch(() => undefined) : undefined,
       refresh(),
     ]);
     const names = [...servers.keys()].map((name) => `aef-${name}`);

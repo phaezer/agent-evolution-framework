@@ -7,3 +7,4 @@ __pycache__/
 .env
 dist/
 site/
+node_modules/

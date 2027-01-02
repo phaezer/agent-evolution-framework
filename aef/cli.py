@@ -220,9 +220,10 @@ def _skill(args: argparse.Namespace, service: Service) -> None:
         case "show":
             _show(skills.read(args.name, args.version))
         case "create" | "modify":
-            tests = json.loads(args.tests.read_text()) if args.tests else None
+            tests = _json(args.tests) if args.tests else None
+            text = _read(args.file)
             # Anyone with a shell can run this, so the draft never claims to be the owner's.
-            made = skills.create(args.file.read_text(), tests or [], args.reason, [], author="cli") if args.action == "create" else skills.modify(args.file.read_text(), args.reason, tests, author="cli")
+            made = skills.create(text, tests or [], args.reason, [], author="cli") if args.action == "create" else skills.modify(text, args.reason, tests, author="cli")
             print(f"{made} is waiting. Test it: aef skill test {made} --model provider/model")
         case "test":
             from aef.trial import run_trial
@@ -242,6 +243,20 @@ def _skill(args: argparse.Namespace, service: Service) -> None:
             print(f"{skills.deprecate(args.name, args.reason, 'cli')} is waiting for the owner.")
 
 
+def _read(file: Path) -> str:
+    try:
+        return file.read_text()
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"Cannot read {file}: {getattr(error, 'strerror', None) or 'it is not plain text'}.") from None
+
+
+def _json(file: Path) -> Any:
+    try:
+        return json.loads(_read(file))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{file} is not valid JSON: {error}.") from None
+
+
 def _settings(words: list[str]) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     for word in words:
@@ -256,7 +271,7 @@ def _settings(words: list[str]) -> dict[str, dict[str, Any]]:
 
 
 def _files(files: list[Path]) -> dict[str, str]:
-    found = {file.stem: file.read_text() for file in files}
+    found = {file.stem: _read(file) for file in files}
     if len(found) != len(files):
         raise ValueError("Two files have the same name.")
     return found
@@ -283,7 +298,8 @@ def _experiment(args: argparse.Namespace, service: Service) -> None:
             candidates = _files(args.files)
             folder = Path(os.environ.get("AEF_CANDIDATES") or "/")
             if folder.parent == service.home and folder.name.startswith("candidates-"):
-                shutil.rmtree(folder)  # The copies start_skill made.
+                # ast-grep-ignore: unchecked-throwing-call-python
+                shutil.rmtree(folder, ignore_errors=True)  # The copies start_skill made. One left behind must not stop the run.
             _finished(lab.run_skill(args.skill, candidates, args.model, args.repeats, say=lambda text: print(text, flush=True)))
         case "settings":
             _finished(lab.run_settings(_settings(args.candidates)))
@@ -443,7 +459,7 @@ def run(args: argparse.Namespace, service: Service) -> int:
             if args.action == "list":
                 _show(service.experiments.benchmarks())
             else:
-                print(f"{service.experiments.propose_benchmark(args.skill, json.loads(args.tests.read_text()), args.reason, 'cli')} is waiting for the owner.")
+                print(f"{service.experiments.propose_benchmark(args.skill, _json(args.tests), args.reason, 'cli')} is waiting for the owner.")
         case "history":
             if args.action == "show":
                 _show(service.methods.history() or "No history is signed yet.")
