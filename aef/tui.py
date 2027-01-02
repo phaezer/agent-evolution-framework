@@ -41,7 +41,9 @@ def badge(kind: dict[str, Any]) -> tuple[str, str]:
 class Ask(ModalScreen[Any]):
     """One question that ends in a signature. It stays open until the work is done or the owner cancels."""
 
+    # pi-lens-ignore: python-mutable-class-attr -- Textual wants it on the class, and nothing changes it
     BINDINGS: ClassVar = [Binding("escape", "cancel", "Cancel")]
+    # pi-lens-ignore: python-mutable-class-attr -- only read, never changed
     LABELS: ClassVar = {"reason": "Reason (optional)", "passphrase": "Your passphrase", "fresh": "New passphrase, 10 or more characters", "again": "The same again"}
 
     def __init__(self, head: str, text: str, button: str, fields: list[str], do: Callable[[dict[str, str]], Any]) -> None:
@@ -111,6 +113,7 @@ class Ask(ModalScreen[Any]):
 class Proposal(Screen[None]):
     """Everything about one proposal. What is signed is exactly what was loaded here."""
 
+    # pi-lens-ignore: python-mutable-class-attr -- Textual wants it on the class, and nothing changes it
     BINDINGS: ClassVar = [
         Binding("a", "decide('approve')", "Approve"),
         Binding("r", "decide('reject')", "Reject"),
@@ -118,6 +121,7 @@ class Proposal(Screen[None]):
         Binding("c", "copy", "Copy message"),
         Binding("escape,q", "app.pop_screen", "Back", key_display="esc"),
     ]
+    # pi-lens-ignore: python-mutable-class-attr -- Textual wants it on the class, and nothing changes it
     HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (120, "-wide")]
 
     def __init__(self, service: Service, proposal: str) -> None:
@@ -209,6 +213,7 @@ class Proposal(Screen[None]):
 class Review(App[None]):
     TITLE = "Agent Evolution Framework"
     ENABLE_COMMAND_PALETTE = False
+    # pi-lens-ignore: python-mutable-class-attr -- Textual wants it on the class, and nothing changes it
     BINDINGS: ClassVar = [
         *(Binding(str(n), f"tab('{name}')", show=False) for n, name in enumerate(TABS, 1)),
         Binding("1-8", "none", "Sections", key_display="1-8"),
@@ -433,6 +438,7 @@ class Review(App[None]):
         if event.option_list.id == "passkeys":
             self.remove_passkey(key, event.option_index + 1)
         elif proposal := key.split("#")[0]:
+            # pi-lens-ignore: python-path-traversal -- opens a view, not a file
             self.open(proposal)
         else:
             self.notify("Nothing is proposed for this one.")

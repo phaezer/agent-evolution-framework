@@ -75,6 +75,7 @@ def read_failure(event: Event) -> Reading:
 
     if event.kind == "model_error":
         return Reading(_model_error(low), "environment")
+    # pi-lens-ignore: no-identity-operator-on-literals -- the word is inside a text, it is not an operator
     if "context-mode:" in low[:200] or "this session is isolated in the worktree" in low:
         return Reading(f"host-limit:{event.tool.lower()}", "environment")
     for pattern in _NOT_FOUND:

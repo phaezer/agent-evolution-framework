@@ -412,6 +412,7 @@ def rights(permissions: dict[str, Any]) -> str:
         *(f"{'Read and change' if f['write'] else 'Read'} {f['path']}" for f in folders),
         *([] if folders else ["no folders of yours"]),
         f"the secrets {', '.join(secrets)}" if secrets else "no secrets",
+        *(["a Chromium browser, which runs without its own protection, so only the container holds it back"] if permissions.get("browser") else []),
     ]) + "."  # fmt: skip
 
 
@@ -445,6 +446,7 @@ def _about(p: dict[str, Any]) -> list[tuple[str, str | None]]:
                 ("Likely cause, not proven", p.get("hypothesis")),
                 ("What you gain", p["benefit"]),
                 ("Kind of problem", _capital(p["class"])),
+                # pi-lens-ignore: unchecked-numeric-parse-python -- confidence is a number AEF worked out itself
                 ("Confidence", f"{int(p['confidence'] * 100 + 0.5)}%, from {many(p['frequency'], 'separate session')}"),
             ]
         case "skill":
@@ -504,6 +506,7 @@ def _server(p: dict[str, Any]) -> list[tuple[str, str | None]]:
         ("Test result", f"{sum(r['passed'] for r in p['runs'])} of {many(len(p['runs']), 'test call')} passed in a container{untried}."),
         ("Test calls", "Changed by the agent after you allowed the download. Compare both versions shown here." if p.get("first_calls") else None),
         ("Known security holes", f"{len(holes)} in its {len(packages)} packages: {', '.join(f'{v["package"]} {v["version"]} ({v["id"]})' for v in holes[:5])}" if holes else f"None known in its {many(len(packages), 'package')}"),
+        ("Built on this machine", ", ".join(f"{b['name']} {b['version']}" for b in p.get("built") or []) + ". Their own code ran for that, without network." if p.get("built") else None),
         ("Warning", " ".join(p["warnings"])),
         ("Its own code", ", ".join(f"{i['what']} ({i['times']}×, first in {i['first']})" for i in p["inspection"])),
         ("What else was considered", p["alternatives"]),

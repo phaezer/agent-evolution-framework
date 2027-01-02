@@ -26,6 +26,8 @@ The main test files:
 
 GitHub runs the tests, lint and type checks on every pull request and every push to `main`. See [Releasing](releasing.md).
 
+If you use pi-lens, silence a finding only when the code is right as it is, and give the reason: `# pi-lens-ignore: RULE -- reason`, on the line or the one above.
+
 `AEF_OFFLINE=1` skips the one test that needs the search model.
 
 ## Teach AEF a new failure

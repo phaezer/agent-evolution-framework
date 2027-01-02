@@ -15,6 +15,8 @@ Codex and CodeCompanion are not currently supported. Any MCP client can still [u
 
 To read another folder, set the variables in [Configuration](configuration.md#environment-variables).
 
+A token count or cost that is missing or not a number counts as 0, so the totals can be too low. The rest of the session is still read.
+
 ## GitHub Copilot Chat in VS Code
 
 VS Code stores workspace sessions under `workspaceStorage/<workspace id>/chatSessions`; it also stores empty-window and transferred sessions in global storage. Current versions use append-only `.jsonl` mutation logs; older versions use `.json`. AEF reconstructs the session from the log without changing either file. By default, AEF looks in the `User` folders of stable VS Code and VS Code Insiders. Set `AEF_COPILOT_CHAT_USER` to read another one instead.

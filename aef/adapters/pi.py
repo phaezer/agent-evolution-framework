@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from aef.adapters.base import read_jsonl, read_skills, text_of
+from aef.adapters.base import amount, read_jsonl, read_skills, text_of, whole
 from aef.core.evaluation.metrics import active_seconds
 from aef.schemas import Event, Session
 
@@ -19,6 +19,7 @@ class PiAdapter:
     name = "pi"
 
     def __init__(self, root: Path | None = None) -> None:
+        # pi-lens-ignore: jscpd:duplicate -- two hosts that happen to work alike, and each must be free to change
         self.root = root or Path(os.environ.get("AEF_PI_SESSIONS", "~/.pi/agent/sessions")).expanduser()
 
     def discover(self) -> list[Path]:
@@ -54,8 +55,8 @@ class PiAdapter:
                 continue
             last = entry["message"]
             usage = last.get("usage") or {}
-            cost += float((usage.get("cost") or {}).get("total") or 0)
-            tokens += sum(int(usage.get(key) or 0) for key in ("input", "cacheWrite", "output"))
+            cost += amount((usage.get("cost") or {}).get("total"))
+            tokens += sum(whole(usage.get(key)) for key in ("input", "cacheWrite", "output"))
             calls = [b for b in last.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
             tools += len(calls)
             read = read or any("SKILL.md" in json.dumps(b.get("arguments")) for b in calls)
@@ -94,9 +95,9 @@ class PiAdapter:
                     if isinstance(block, dict) and block.get("type") == "toolCall":
                         calls[str(block.get("id"))] = block.get("arguments") or {}
                 usage = message.get("usage") or {}
-                cost += float((usage.get("cost") or {}).get("total") or 0)
+                cost += amount((usage.get("cost") or {}).get("total"))
                 for name, keys in (("input", ("input", "cacheWrite")), ("output", ("output",)), ("cached", ("cacheRead",))):
-                    tokens[name] += sum(int(usage.get(key) or 0) for key in keys)
+                    tokens[name] += sum(whole(usage.get(key)) for key in keys)
                 if message.get("stopReason") == "error":
                     ident = str(entry.get("id") or line)
                     events.append(Event("model_error", line, str(message.get("errorMessage") or ""), ident, "model", is_error=True))
@@ -114,7 +115,7 @@ class PiAdapter:
                         str(message.get("toolName") or "unknown"),
                         args if isinstance(args, dict) else {},
                         bool(message.get("isError")),
-                        int(message.get("durationMs") or 0),
+                        whole(message.get("durationMs")),
                     )
                 )
         if not header.get("id"):

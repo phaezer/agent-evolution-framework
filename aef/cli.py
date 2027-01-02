@@ -485,6 +485,7 @@ def run(args: argparse.Namespace, service: Service) -> int:
                 if args.action == "add":
                     print(f"/aef is ready in {host}, from its next session: {slash.add(host)}")
                 else:
+                    # pi-lens-ignore: python-path-traversal -- the host is one of a fixed list
                     print(f"/aef is {'gone from' if slash.remove(host) else 'not in'} {host}.")
         case "ui":
             _ui(args, service)
@@ -516,6 +517,7 @@ def main() -> None:
     os.umask(0o077)
     try:
         code = run(args, Service())
+    # pi-lens-ignore: unreachable-except -- nothing before it catches these
     except (ValueError, RuntimeError, WrongPassphrase, IntegrityError) as error:
         print(f"aef: {error}", file=sys.stderr)
         code = 1

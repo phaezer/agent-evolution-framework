@@ -62,3 +62,15 @@ def reconcile(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[dict[str
     if [x["hash"] for x in short] != [x["hash"] for x in long[: len(short)]]:
         raise IntegrityError("The database and the git record hold different decisions.")
     return long
+
+
+def newest_approved(trust: dict[str, dict[str, Any]], kind: str, name: str) -> dict[str, dict[str, Any]]:
+    """The newest approved version of each thing of one kind. `name` is the field that names it."""
+    newest: dict[str, dict[str, Any]] = {}
+    for pid, item in trust.items():
+        content = item["content"]
+        if item["status"] != "approved" or content["kind"] != kind:
+            continue
+        if content[name] not in newest or content[f"{name}_version"] > newest[content[name]][f"{name}_version"]:
+            newest[content[name]] = {"proposal": pid, "approved_at": item["at"], **content}
+    return newest

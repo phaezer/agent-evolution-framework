@@ -69,6 +69,7 @@ markdown_extensions:
       custom_fences:
         - name: mermaid
           class: mermaid
+          # pi-lens-ignore: YAML:0 -- a tag of the docs builder, which the YAML checker does not know
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true

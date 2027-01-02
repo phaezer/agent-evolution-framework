@@ -31,7 +31,8 @@ jobs:
 
   ci:
     needs: ready
-    uses: ./.github/workflows/ci.yml
+    # The path means the same commit, which was just checked.
+    uses: ./.github/workflows/ci.yml  # zizmor: ignore[self-repository]
 
   build:
     needs: ci

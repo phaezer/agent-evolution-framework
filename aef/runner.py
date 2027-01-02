@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import subprocess
 import threading
@@ -38,7 +39,8 @@ def answer_all(code: str, cases: list[dict[str, Any]], seconds: float = 120) -> 
         for name, text in (("method.py", code), ("driver.py", DRIVER)):
             if _docker("exec", "-i", container, "sh", "-c", f"cat > /work/{name}", text=text).returncode:
                 raise RuntimeError("The method could not be put into its container.")
-        talk = subprocess.Popen(["docker", "exec", "-i", container, "python", "/work/driver.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+        talk = subprocess.Popen(["docker", "exec", "-i", container, "python", "/work/driver.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")  # nosemgrep: python.lang.compatibility.python36.python36-compatibility-Popen1
+        # pi-lens-ignore: python-assert-production -- only tells the type checker that the pipes exist, they are opened one line above
         assert talk.stdin and talk.stdout
         late = threading.Event()
 
@@ -68,8 +70,6 @@ def answer_all(code: str, cases: list[dict[str, Any]], seconds: float = 120) -> 
             talk.kill()
             talk.wait()
             for pipe in (talk.stdin, talk.stdout):
-                try:
+                with contextlib.suppress(OSError):
                     pipe.close()
-                except OSError:
-                    pass
     return answers + [[] for _ in cases[len(answers) :]], problem

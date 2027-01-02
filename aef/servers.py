@@ -51,12 +51,26 @@ def _arguments(arguments: list[str]) -> list[str]:
     return arguments
 
 
+def _permissions(asked: dict[str, Any] | None) -> dict[str, Any]:
+    """A browser is named only when it is wanted, so that earlier signatures stay as they are."""
+    return {key: value for key, value in (asked or NOTHING).items() if key != "browser" or value}
+
+
+def _stored(file: Path) -> Any:
+    """One of AEF's own JSON files. The reason names the file, never what is in it."""
+    try:
+        return json.loads(file.read_text())
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{file} could not be read: {error}") from error
+
+
 class Servers:
     def __init__(self, service: Service) -> None:
         self.service = service
         self.drafts = service.home / "mcp-drafts"
         self.secrets = service.home / "mcp-secrets.json"
 
+    # pi-lens-ignore: jscpd:duplicate -- short, and each says what it means for its own kind
     def _trust(self) -> Trust:
         with self.service.connect() as conn:
             return self.service.trust(conn)
@@ -116,7 +130,7 @@ class Servers:
                     "server": name,
                     "source": source,
                     "evaluation": facts,
-                    "permissions": permissions or NOTHING,
+                    "permissions": _permissions(permissions),
                     "arguments": _arguments(arguments or []),
                     "calls": calls,
                     "reason": _reason(reason),
@@ -132,7 +146,7 @@ class Servers:
 
     def _own_draft(self, name: str) -> dict[str, Any] | None:
         file = self.drafts / f"{check_name(name)}.json"
-        return json.loads(file.read_text()) if file.exists() else None
+        return _stored(file) if file.exists() else None
 
     @traced
     def create(self, name: str, code: str, calls: list[dict[str, Any]], why_not_existing: str, requirements: list[str] | None = None, permissions: dict[str, Any] | None = None, arguments: list[str] | None = None) -> dict[str, Any]:
@@ -141,7 +155,7 @@ class Servers:
         check_name(name)
         check_source(source)
         check_calls(calls)
-        check_permissions(permissions or NOTHING, forbidden(self.service.home))
+        check_permissions(_permissions(permissions), forbidden(self.service.home))
         why = _reason(why_not_existing, "text in why_not_existing")
         with self.service.connect() as conn:
             if not conn.execute("SELECT 1 FROM audit WHERE record->>'action' = 'servers searched' LIMIT 1").fetchone():
@@ -149,7 +163,7 @@ class Servers:
         if any(p["kind"] == "mcp-install" and p["server"] == name and p["status"] in ("proposed", "approved") for p in self.service.proposals()):
             raise ValueError(f"{name} is already the name of a server from outside. Choose another.")
         self.drafts.mkdir(mode=0o700, exist_ok=True)
-        draft = {"server": name, "source": source, "permissions": permissions or NOTHING, "arguments": _arguments(arguments or []), "calls": calls, "install": None, "alternatives": why}
+        draft = {"server": name, "source": source, "permissions": _permissions(permissions), "arguments": _arguments(arguments or []), "calls": calls, "install": None, "alternatives": why}
         (self.drafts / f"{name}.json").write_text(json.dumps(draft, indent=2))
         return {"server": name, "status": "draft", "next": f'test_mcp_server({{"name": "{name}"}})'}
 
@@ -164,7 +178,7 @@ class Servers:
         draft = {key: content[key] for key in ("server", "source", "permissions", "arguments", "calls", "alternatives")} | {"install": pid}
         corrected = self._corrected(pid)
         if harmless(content["permissions"]) and corrected.exists():
-            draft["calls"] = json.loads(corrected.read_text())
+            draft["calls"] = _stored(corrected)
             check_calls(draft["calls"])
         return draft
 
@@ -193,6 +207,7 @@ class Servers:
 
     @contextmanager
     def _lock(self) -> Iterator[None]:
+        # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, nothing works and the error must show
         with open(self.service.home / ".mcp.lock", "w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -237,9 +252,14 @@ class Servers:
             elif not harmless(draft["permissions"]):
                 again = "It cannot be registered yet, and testing again gives the same result. If the calls were wrong, file propose_mcp_installation again with calls that fit the tools and answers shown here. The owner has to approve that, because this server has permissions."
             after = f'propose_mcp_registration({{"name": "{draft["server"]}", "hosts": [...], "reason": "..."}})' if done["passed"] else again
-            return {"status": "finished", **{key: done[key] for key in ("id", "passed", "runs", "vulnerabilities", "inspection", "warnings")}, "tools": [{"name": t["name"], "takes": t.get("inputSchema", {}).get("properties", {})} for t in done["tools"]], "next": after}
+            return {
+                "status": "finished",
+                **{key: done[key] for key in ("id", "passed", "runs", "vulnerabilities", "inspection", "warnings")},
+                "tools": [{"name": t["name"], "takes": t.get("inputSchema", {}).get("properties", {})} for t in done["tools"]],
+                "next": after,
+            }
         failed = self.service.home / "mcp-test.json"
-        last = json.loads(failed.read_text()) if failed.exists() else {}
+        last = _stored(failed) if failed.exists() else {}
         if last.get("draft") == digest(draft) and last.get("error"):
             failed.unlink()
             return {"status": "failed", "error": last["error"], "next": "Fix it, or call this again to retry."}
@@ -251,9 +271,11 @@ class Servers:
         draft = self.draft(name)
         until = time.monotonic() + wait
         while (state := self._test_state(draft)) and state["status"] == "running" and time.monotonic() < until:
+            # pi-lens-ignore: python-sleep-in-test -- not a test, it waits for another process that runs one
             time.sleep(0.5)
         if state:
             return state
+        # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, nothing works and the error must show
         with open(self.service.home / "mcp-test.log", "w") as log:
             test = subprocess.Popen([sys.executable, "-m", "aef", "server", "test", name], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env={**os.environ, "AEF_HOME": str(self.service.home)})
         try:
@@ -307,7 +329,7 @@ class Servers:
                 trust, conn, name, "register", f"{'Update' if current else 'Use'} the server {name}", reason, author,
                 {key: draft[key] for key in ("source", "permissions", "arguments", "install", "alternatives")}
                 | {key: build[key] for key in ("image", "command", "tools", "packages", "vulnerabilities", "inspection", "warnings", "runs", "tested_with_network")}
-                | {"build": build["id"], "hosts": sorted(set(hosts)), "evidence": sorted({e.id for e in rows})}
+                | {"build": build["id"], "built": build.get("built", []), "hosts": sorted(set(hosts)), "evidence": sorted({e.id for e in rows})}
                 | ({"first_calls": first} if first != draft["calls"] else {}),
             )  # fmt: skip
 
@@ -323,7 +345,7 @@ class Servers:
             if old is None or version >= current["server_version"]:
                 raise ValueError(f"{name} has no earlier approved version {version}.")
             keep = ("source", "permissions", "arguments", "install", "alternatives", "image", "command", "tools", "packages", "vulnerabilities", "inspection", "warnings", "runs", "tested_with_network", "build", "hosts", "evidence")
-            return self._file(trust, conn, name, "rollback", f"Go back to version {version} of the server {name}", reason, author, {key: old[key] for key in (*keep, "first_calls") if key in old})
+            return self._file(trust, conn, name, "rollback", f"Go back to version {version} of the server {name}", reason, author, {key: old[key] for key in (*keep, "built", "first_calls") if key in old})
 
     @traced
     def remove(self, name: str, reason: str, author: str = "agent") -> str:
@@ -363,13 +385,14 @@ class Servers:
         return dict(row or {})
 
     def _secrets(self) -> dict[str, str]:
-        return json.loads(self.secrets.read_text()) if self.secrets.exists() else {}
+        return _stored(self.secrets) if self.secrets.exists() else {}
 
     def set_secret(self, name: str, value: str) -> None:
         check_permissions(NOTHING | {"secrets": [name]})
         if not value:
             raise ValueError("The secret is empty.")
         fresh = self.secrets.with_suffix(f".{secrets.token_hex(4)}")
+        # pi-lens-ignore: python-path-traversal -- a random name beside AEF's own secrets file
         with os.fdopen(os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
             json.dump(self._secrets() | {name: value}, file)
         fresh.replace(self.secrets)

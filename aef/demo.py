@@ -35,6 +35,7 @@ def write_session(folder: Path, name: str, prompt: str, steps: list[Step], day: 
         message({"role": "user", "content": [{"type": "text", "text": text}]})
     folder.mkdir(parents=True, exist_ok=True)
     file = folder / f"{name}.jsonl"
+    # pi-lens-ignore: python-path-traversal -- made-up sessions in a temporary folder
     file.write_text("\n".join(json.dumps(line) for line in lines) + "\n")
     return file
 
@@ -84,8 +85,10 @@ def prepare(folder: Path, admin: str, sessions: Callable[[Path], None] = sample,
 
     def clean() -> None:
         with psycopg.connect(admin, autocommit=True) as conn:
-            conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
+            # pi-lens-ignore: sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- psycopg quotes the name
+            conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
             for role in ("agent", "owner"):
-                conn.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(f"{name}_{role}")))
+                # pi-lens-ignore: sqlalchemy-execute-raw-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query -- psycopg quotes the name
+                conn.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(f"{name}_{role}")))  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
 
     return service, clean

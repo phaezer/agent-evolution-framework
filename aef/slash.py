@@ -28,6 +28,7 @@ def add(host: str) -> Path:
         program = Path(install.python()).with_name("aef")
         text = text.replace("Run it with the `aef` command line program:", f"Run it with the `aef` command line program. It is not on PATH, so write `{program}` wherever `aef` stands below:")
     place.parent.mkdir(parents=True, exist_ok=True)
+    # pi-lens-ignore: python-path-traversal -- the host's own fixed place for this command
     place.write_text(text, encoding="utf-8")
     return place
 

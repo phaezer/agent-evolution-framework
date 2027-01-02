@@ -25,7 +25,7 @@ def fetch(url: str, body: Any = None) -> Any:
     request = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None, headers={"accept": "application/json", "content-type": "application/json", "user-agent": "agent-evolution-framework"})
     host = urllib.parse.urlsplit(url).netloc
     try:
-        with urllib.request.urlopen(request, timeout=20) as answer:  # noqa: S310 - every address is https and built here
+        with urllib.request.urlopen(request, timeout=20) as answer:  # noqa: S310 - every address is https and built here # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             data = answer.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
         if error.code == 404:
@@ -98,7 +98,7 @@ def _pypi(name: str, version: str | None) -> dict[str, Any]:
     licenses = [c.split(" :: ")[-1] for c in info.get("classifiers") or [] if c.startswith("License ::")]
     return {
         "version": info["version"],
-        "integrity": sorted(f"sha256:{f['digests']['sha256']}" for f in wheels),
+        "integrity": sorted(f"sha256:{f['digests']['sha256']}" for f in files),
         "released": min((f["upload_time_iso_8601"] for f in files), default=""),
         "license": plain(info.get("license_expression") or ", ".join(licenses) or str(info.get("license") or "").split("\n")[0], 80),
         "links": links,
@@ -168,7 +168,7 @@ def evaluate(registry: str, identifier: str, version: str | None = None) -> dict
     elif (repository.get("stars") or 0) < 50:
         concerns.append("few people follow the repository")
     if facts["needs_build"]:
-        concerns.append("it has to run code while it installs, which is not allowed here, so it may not work")
+        concerns.append("it runs code while it installs. That code gets no network here, so it may not work")
     return {
         "source": {"type": "package", "registry": registry, "identifier": identifier, "version": facts["version"], "integrity": facts["integrity"]},
         "released": facts["released"][:10],

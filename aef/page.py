@@ -46,6 +46,7 @@ def stop(home: Path, port: int = PORT) -> bool:
     for _ in range(50):
         if running(home, port) is None:
             return True
+        # pi-lens-ignore: python-sleep-in-test -- not a test, it waits for another process
         time.sleep(0.1)
     raise RuntimeError(f"The review page (process {pid}) did not stop.")
 
@@ -74,6 +75,7 @@ def port_of(home: Path) -> int:
 def start(home: Path, port: int) -> None:
     """Run the page in the background, and return when it answers."""
     log = home / "page.log"
+    # pi-lens-ignore: unchecked-throwing-call-python, python-path-traversal -- a fixed name in AEF's own folder. If that cannot be written, the error must show
     with open(log, "w") as out:
         started = subprocess.Popen([sys.executable, "-m", "aef", "ui", "serve", "--port", str(port)], stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True, env={**os.environ, "AEF_HOME": str(home)})
     until = time.monotonic() + 20
@@ -83,6 +85,7 @@ def start(home: Path, port: int) -> None:
         if time.monotonic() > until:
             started.terminate()
             raise RuntimeError(f"The review page did not start in 20 seconds. See {log}.")
+        # pi-lens-ignore: python-sleep-in-test -- not a test, it waits for another process
         time.sleep(0.2)
     (home / "page.port").write_text(str(port))
 

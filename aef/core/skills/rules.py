@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 
+from aef.core.governance.decisions import newest_approved
 from aef.core.redact import redact
 
 NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -72,13 +73,7 @@ def active_versions(trust: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any
 
     Revoking the newest version brings the one before it back, because this is computed again on every read.
     """
-    newest: dict[str, dict[str, Any]] = {}
-    for pid, item in trust.items():
-        content = item["content"]
-        if item["status"] != "approved" or content["kind"] != "skill":
-            continue
-        if content["skill"] not in newest or content["skill_version"] > newest[content["skill"]]["skill_version"]:
-            newest[content["skill"]] = {"proposal": pid, "approved_at": item["at"], **content}
+    newest = newest_approved(trust, "skill", "skill")
     return {name: content for name, content in sorted(newest.items()) if content["action"] != "deprecate"}
 
 
