@@ -22,10 +22,8 @@ The following papers served as inspiration for AEF's core functionality and refl
 
 ## Start
 
-```markdown
 > [!NOTE]
 > AEF Currently only supports MacOS and Linux.
-```
 
 Ensure Docker and git are installed, then run **one** of these commands to install AEF:
 
@@ -44,10 +42,8 @@ aef ingest           # read your sessions, the files are never changed
 aef ui up            # opens http://localhost:8377
 ```
 
-```markdown
 > [!NOTE]
 > The package named `aef` on PyPI is a different project.
-```
 
 To test AEF with dummy data, run `aef demo` after `aef up`.
 
