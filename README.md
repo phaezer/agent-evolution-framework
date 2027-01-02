@@ -55,6 +55,29 @@ To connect Pi: `pi install "$(aef extension)"`.
 
 For Claude Code, OpenCode, GitHub Copilot Chat and other clients, see [Get started](https://phaezer.github.io/agent-evolution-framework/getting-started/#connect-your-agent).
 
+## Three ways to use AEF
+
+You can review and decide in a browser, in a full-screen terminal view, or with single commands. All three show the same proposals and sign your decisions with the same key, so you can switch at any time.
+
+| Way | Start it | Good for | Sign with |
+|---|---|---|---|
+| Review page (GUI) | `aef ui up`, stop with `aef ui down` | Reading proposals and their proof in a browser. The only one with passkeys, such as Touch ID | Passphrase or passkey |
+| Terminal view (TUI) | `aef tui` | The same review by keyboard, without a browser, for example over SSH | Passphrase |
+| Commands (CLI) | `aef <command>` | Quick checks, and everything besides reviewing | Passphrase |
+
+In the terminal view, keys `1` to `8` switch sections. In an open proposal, `a` approves, `r` rejects and `v` revokes.
+
+Some work has only commands, such as reading new sessions with `aef ingest`. To review with commands:
+
+```bash
+aef problems         # what keeps failing, and what only you can fix
+aef proposals        # list the proposals
+aef show <id>        # read one, with its proof
+aef approve <id>     # or: aef reject <id>, asks for your passphrase
+```
+
+[Review and approve](https://phaezer.github.io/agent-evolution-framework/review/) explains what an approval does. [Commands](https://phaezer.github.io/agent-evolution-framework/commands/) lists every command.
+
 ## Good to know
 
 - Back up the Docker volume `aef_data` and the folder `~/.aef` together. One is no use without the other.
