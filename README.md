@@ -100,6 +100,12 @@ Full documentation can be found at <https://phaezer.github.io/agent-evolution-fr
 - [ ] Add support for CodeCompanion
 - [ ] Add support for Codex
 
+## Support AEF
+
+If AEF is useful to you, you can [buy me a coffee](https://buymeacoffee.com/phaezer). Click the link or scan the code:
+
+<a href="https://buymeacoffee.com/phaezer"><img src="https://raw.githubusercontent.com/phaezer/agent-evolution-framework/main/docs/assets/bmc_qr.png" alt="QR code for buymeacoffee.com/phaezer" width="180"></a>
+
 ## License
 
 [MIT](https://github.com/phaezer/agent-evolution-framework/blob/main/LICENSE)
