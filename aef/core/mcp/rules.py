@@ -58,9 +58,9 @@ def check_source(source: dict[str, Any]) -> None:
 
 
 def check_permissions(permissions: dict[str, Any], forbidden: tuple[Path, ...] = ()) -> None:
-    """network: bool. folders: [{path, write}]. secrets: [NAME]. Anything not named is not given."""
-    if set(permissions) != {"network", "folders", "secrets"} or not isinstance(permissions["network"], bool):
-        raise ValueError("Permissions are exactly: network, folders and secrets.")
+    """network: bool. folders: [{path, write}]. secrets: [NAME]. browser: true, or not there. Anything not named is not given."""
+    if set(permissions) - {"browser"} != {"network", "folders", "secrets"} or not isinstance(permissions["network"], bool) or permissions.get("browser", True) is not True:
+        raise ValueError("Permissions are exactly: network, folders and secrets, and browser when it is true.")
     folders, secrets = permissions["folders"], permissions["secrets"]
     if len(folders) > 5 or len(secrets) > 10:
         raise ValueError("At most 5 folders and 10 secrets.")
@@ -91,8 +91,8 @@ def check_calls(calls: list[dict[str, Any]]) -> None:
 
 
 def harmless(permissions: dict[str, Any]) -> bool:
-    """No network, folders or secrets, so a wrong test call can reach nothing of the owner's."""
-    return permissions == {"network": False, "folders": [], "secrets": []}
+    """No network, folders or secrets, so a wrong test call can reach nothing of the owner's. A browser alone changes nothing about that."""
+    return not (permissions["network"] or permissions["folders"] or permissions["secrets"])
 
 
 def tool_hash(tool: dict[str, Any]) -> str:

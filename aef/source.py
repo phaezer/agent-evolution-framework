@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import UTC, datetime
 
 MAX_SOURCES = 8
 # What pip says when a package has no ready-made file. The text comes from strangers, so only a plain requirement is taken.
 MISSING = re.compile(r"No matching distribution found for ([A-Za-z0-9][A-Za-z0-9._-]*(?:\[[A-Za-z0-9._, -]+\])?(?:[<>=!~]{1,3}[A-Za-z0-9.*+!_-]+,?)*)")
 FAILED = "AEF could not build from source"
 NOBODY = "65534:65534"
+# Chromium's own sandbox cannot start without rights that the container does not give. Servers look for a browser in these places.
+BROWSER = """RUN : {week} && apt-get update && apt-get install -y --no-install-recommends chromium fonts-liberation && rm -rf /var/lib/apt/lists/*
+RUN echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/aef && mkdir -p /opt/google/chrome && ln -s /usr/bin/chromium /opt/google/chrome/chrome
+ENV CHROME_PATH=/usr/bin/chromium PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/bin/chromium PLAYWRIGHT_MCP_HEADLESS=true
+"""
 
 # Network on: downloads and reads, and runs nothing of the package.
 FETCH = f"""
@@ -79,6 +85,11 @@ pathlib.Path("/wheels").mkdir()
 SCRIPTS = {"fetch.py": FETCH, "make.py": MAKE, "check.py": CHECK}
 
 
+def browser_stage(image: str) -> str:
+    """The stage `browser`. The week in it keeps Docker from using an old Chromium from its cache."""
+    return f"FROM {image} AS browser\n" + BROWSER.replace("{week}", f"{datetime.now(UTC):%G-%V}")
+
+
 def python_stages(compiler: str, count: int) -> tuple[str, str]:
     """Stages that make one wheel for each needed source, and the lines that bring the wheels into the final image."""
     before, lines = "", ""
@@ -97,6 +108,6 @@ def node_stages(compiler: str, final: str, fetch: str) -> str:
     rebuild = json.dumps(["npm", "rebuild", "--foreground-scripts"])
     return (
         f"FROM {final} AS fetched\n{fetch}"
-        f"FROM {compiler} AS made\nCOPY --from=fetched --chown={NOBODY} /app /app\nWORKDIR /app\nUSER {NOBODY}\nENV HOME=/tmp npm_config_nodedir=/usr/local npm_config_offline=true\nRUN --network=none {rebuild}\n"
+        f"FROM {compiler} AS made\nCOPY --from=fetched --chown={NOBODY} /app /app\nWORKDIR /app\nUSER {NOBODY}\nENV HOME=/tmp npm_config_nodedir=/usr/local npm_config_offline=true PUPPETEER_SKIP_DOWNLOAD=true PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1\nRUN --network=none {rebuild}\n"
         f"FROM {final}\nWORKDIR /app\nCOPY --from=made --chown=0:0 /app /app\nCOPY --from=fetched /app/package-lock.json /app/package-lock.json\n"
     )

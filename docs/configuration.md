@@ -33,8 +33,8 @@ Not sure which value is better? [Replay your past sessions](experiments.md#setti
 | `AEF_COPILOT_CHAT_USER` | `Code/User` and `Code - Insiders/User`, in `~/Library/Application Support` on macOS or `~/.config` on Linux | The VS Code `User` folder that holds Copilot Chat sessions. If you set it, only that folder is read. On Linux the default follows `XDG_CONFIG_HOME` |
 | `AEF_BIN` | Found by itself | The `aef` program that the Pi extension starts |
 | `AEF_TRIAL_MODEL` | | The model for `aef skill test` and `aef experiment skill` when `--model` is left out |
-| `AEF_TRIAL_IMAGE` | `python:3.12-slim` | The Docker image for skill tests, methods and Python MCP servers. It needs Python 3.12 and `bash`. To build packages from source, it also needs a compiler |
-| `AEF_NODE_IMAGE` | `node:22-slim` | The Docker image for npm MCP servers. To compile packages, it also needs Python 3, `make` and a C++ compiler |
+| `AEF_TRIAL_IMAGE` | `python:3.12-slim` | The Docker image for skill tests, methods and Python MCP servers. It needs Python 3.12 and `bash`. To build packages from source, it also needs a compiler. For a server with a browser, it must be based on Debian |
+| `AEF_NODE_IMAGE` | `node:22-slim` | The Docker image for npm MCP servers. To compile packages, it also needs Python 3, `make` and a C++ compiler. For a server with a browser, it must be based on Debian |
 | `AEF_LOG` | | `INFO` prints one JSON line per operation to the terminal's error output |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | | Where to send OpenTelemetry traces. Without it, none are sent |
 

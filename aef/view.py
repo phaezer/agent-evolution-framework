@@ -412,6 +412,7 @@ def rights(permissions: dict[str, Any]) -> str:
         *(f"{'Read and change' if f['write'] else 'Read'} {f['path']}" for f in folders),
         *([] if folders else ["no folders of yours"]),
         f"the secrets {', '.join(secrets)}" if secrets else "no secrets",
+        *(["a Chromium browser, which runs without its own protection, so only the container holds it back"] if permissions.get("browser") else []),
     ]) + "."  # fmt: skip
 
 

@@ -34,6 +34,7 @@ class Permissions(BaseModel):
     network: bool = False
     folders: list[Folder] = Field(default_factory=list, max_length=5)
     secrets: list[str] = Field(default_factory=list, max_length=10, description="Names such as GITHUB_TOKEN, never values. The owner stores the values")
+    browser: bool = Field(default=False, description="Chromium in the container, for a server that drives a browser. To open websites it needs network too. Give the server its headless option in arguments if it has one")
 
 
 class TestCall(BaseModel):

@@ -20,7 +20,7 @@ from typing import Any
 from aef.acquire import plain, vulnerabilities
 from aef.core.mcp.rules import hidden
 from aef.core.redact import redact
-from aef.source import FAILED, MAX_SOURCES, MISSING, SCRIPTS, node_stages, python_stages
+from aef.source import FAILED, MAX_SOURCES, MISSING, SCRIPTS, browser_stage, node_stages, python_stages
 from aef.trial import LIMITS
 
 PYTHON = os.environ.get("AEF_TRIAL_IMAGE", "python:3.12-slim")
@@ -74,23 +74,25 @@ def image_exists(image: str) -> bool:
     return docker("image", "inspect", image).returncode == 0
 
 
-def dockerfile(source: dict[str, Any], sources: int = 0, scripts: bool = False) -> str:
+def dockerfile(source: dict[str, Any], sources: int = 0, scripts: bool = False, browser: bool = False) -> str:
     """No code of a package runs while the network is on. `sources` Python packages are built first, and `scripts` runs the install scripts of npm packages."""
+    start = browser_stage(PYTHON if source["type"] == "custom" or source["registry"] == "pypi" else NODE) if browser else ""
     if source["type"] == "package" and source["registry"] == "npm":
         install = ["npm", "install", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--save-exact", f"{source['identifier']}@{source['version']}"]
         fetch = f'WORKDIR /app\nRUN ["npm", "init", "-y"]\nRUN {json.dumps(install)}\n'
-        return node_stages(NODE_COMPILER, NODE, fetch) if scripts else f"FROM {NODE}\n{fetch}"
+        final = "browser" if browser else NODE
+        return start + (node_stages(NODE_COMPILER, final, fetch) if scripts else f"FROM {final}\n{fetch}")
     if source["type"] == "custom":
         needs = source["requirements"] if any(r.lower().startswith(("mcp=", "mcp[")) for r in source["requirements"]) else ["mcp", *source["requirements"]]
     else:
         needs = [source["identifier"] + "==" + source["version"]]
     before, wheels = python_stages(PYTHON_COMPILER, sources)
     install = [*PIP, *(["--find-links", "/aef-wheels"] if sources else []), *needs]
-    return f"{before}FROM {PYTHON}\n{wheels}RUN {json.dumps(install)}\n" + ("COPY server.py /app/server.py\n" if source["type"] == "custom" else "")
+    return f"{start}{before}FROM {'browser' if browser else PYTHON}\n{wheels}RUN {json.dumps(install)}\n" + ("COPY server.py /app/server.py\n" if source["type"] == "custom" else "")
 
 
-def _image(server: str, source: dict[str, Any], needs: list[str], scripts: bool = False) -> subprocess.CompletedProcess[str]:
-    files = {"Dockerfile": dockerfile(source, len(needs), scripts)}
+def _image(server: str, source: dict[str, Any], needs: list[str], scripts: bool = False, browser: bool = False) -> subprocess.CompletedProcess[str]:
+    files = {"Dockerfile": dockerfile(source, len(needs), scripts, browser)}
     if needs:
         files |= SCRIPTS | {f"need{n}.txt": need for n, need in enumerate(needs)}
     if source["type"] == "custom":
@@ -136,16 +138,16 @@ def _installed(item: dict[str, Any], built: list[dict[str, str]]) -> dict[str, s
     return {"name": name, "version": version, "hash": "sha256:" + item["download_info"].get("archive_info", {}).get("hashes", {}).get("sha256", "")}
 
 
-def build(server: str, source: dict[str, Any], say: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
+def build(server: str, source: dict[str, Any], say: Callable[[str], None] = lambda _: None, browser: bool = False) -> dict[str, Any]:
     """Returns the image, the command that starts it, every package in it, those built here, and the server's own source files."""
     built: list[dict[str, str]] = []
     notes: list[str] = []
     if source["type"] == "package" and source["registry"] == "npm":
-        image = _made(_image(server, source, []))
+        image = _made(_image(server, source, [], browser=browser))
         lock = json.loads(_inside(image, "cat", "/app/package-lock.json"))
         if scripted := _scripted(lock):
             say(f"Running the install scripts of {len(scripted)} packages without network")
-            done = _image(server, source, [], scripts=True)
+            done = _image(server, source, [], scripts=True, browser=browser)
             if done.returncode:
                 notes.append(f"Install scripts did not work without network, so none ran: {plain(', '.join(p['name'] for p in scripted), 200)}.")
             else:
@@ -156,7 +158,7 @@ def build(server: str, source: dict[str, Any], say: Callable[[str], None] = lamb
         read = json.loads(_inside(image, "node", "-e", READ_NODE, own))
     else:
         needs: list[str] = []
-        while (done := _image(server, source, needs)).returncode:
+        while (done := _image(server, source, needs, browser=browser)).returncode:
             missing = MISSING.search(done.stderr)
             if FAILED in done.stderr or not missing or missing[1] in needs or len(needs) == MAX_SOURCES:
                 break
@@ -205,7 +207,11 @@ def container_args(name: str, image: str, command: list[str], arguments: list[st
         limits[limits.index("none")] = "bridge"
     if permissions["folders"] and not trying:
         limits[limits.index("65534:65534")] = f"{os.getuid()}:{os.getgid()}"
-    args = ["run", "-i", "--rm", "--init", "--name", name, *limits, "--tmpfs", "/tmp:rw,mode=1777,size=64m", "-e", "HOME=/tmp"]
+    space = "64m"
+    if permissions.get("browser"):
+        limits[limits.index("1g")], space = "2g", "512m"
+        limits += ["--shm-size", "512m"]
+    args = ["run", "-i", "--rm", "--init", "--name", name, *limits, "--tmpfs", f"/tmp:rw,mode=1777,size={space}", "-e", "HOME=/tmp"]
     for folder in permissions["folders"]:
         args += ["--tmpfs", f"{folder['path']}:rw,mode=1777,size=64m"] if trying else ["--mount", f"type=bind,source={folder['path']},target={folder['path']}{'' if folder['write'] else ',readonly'}"]
     for secret in permissions["secrets"]:
@@ -306,7 +312,7 @@ def answer_text(result: dict[str, Any]) -> str:
 def examine(server: str, source: dict[str, Any], arguments: list[str], permissions: dict[str, Any], calls: list[dict[str, Any]], say: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
     """Build, scan, inspect and try one server."""
     say("Building")
-    made = build(server, source, say)
+    made = build(server, source, say, permissions.get("browser", False))
     say(f"Checking {len(made['packages'])} packages for known holes")
     registry = source.get("registry", "pypi")
     holes = vulnerabilities(registry, [(p["name"], p["version"]) for p in made["packages"]])

@@ -20,6 +20,7 @@ from aef.relay import Relay
 from aef.servers import NOTHING, forbidden
 from aef.service import Service
 from aef.source import MISSING
+from aef.view import rights
 
 CODE = '''import os, socket
 from mcp.server import MCPServer
@@ -324,7 +325,7 @@ def test_a_file_from_nowhere_is_refused() -> None:
 def test_install_scripts_run_offline_or_not_at_all(monkeypatch: pytest.MonkeyPatch, works: bool) -> None:
     lock = {"packages": {"": {}, "node_modules/echo": {"version": "1.0", "integrity": "sha512-a", "hasInstallScript": True}}}
 
-    def image(server: str, source: Any, needs: list[str], scripts: bool = False) -> Any:
+    def image(server: str, source: Any, needs: list[str], scripts: bool = False, browser: bool = False) -> Any:
         return subprocess.CompletedProcess([], int(scripts and not works), "scripted" if scripts else "plain", "")
 
     monkeypatch.setattr(workshop, "_image", image)
@@ -333,6 +334,42 @@ def test_install_scripts_run_offline_or_not_at_all(monkeypatch: pytest.MonkeyPat
     assert (done["image"], len(done["built"]), len(done["notes"])) == (("scripted", 1, 0) if works else ("plain", 0, 1))
     text = workshop.dockerfile({"type": "package", "registry": "npm", "identifier": "echo", "version": "1.0"}, scripts=True)
     assert 'RUN --network=none ["npm", "rebuild"' in text and "--ignore-scripts" in text
+
+
+def test_a_browser_is_signed_and_named_only_when_it_is_wanted(service: Service, judged: None) -> None:
+    assert service.proposal(allowed(service, NOTHING | {"browser": False}))["permissions"] == NOTHING
+    check_permissions(NOTHING | {"browser": True})
+    for wrong in (False, 1, "yes"):
+        with pytest.raises(ValueError, match="Permissions are exactly"):
+            check_permissions(NOTHING | {"browser": wrong})
+    assert "Chromium" in rights(NOTHING | {"browser": True}) and "Chromium" not in rights(NOTHING)
+    assert "chromium" not in workshop.dockerfile({"type": "custom", "code": "", "requirements": []})
+
+
+@pytest.mark.parametrize(
+    ("package", "arguments", "calls"),
+    [
+        ("@playwright/mcp", [], [{"tool": "browser_navigate", "arguments": {"url": "data:text/html,<h1>hello</h1>"}, "expect": "data:text"}, {"tool": "browser_snapshot", "arguments": {}, "expect": 'heading "hello"'}]),
+        ("chrome-devtools-mcp", ["--headless", "--isolated"], [{"tool": "new_page", "arguments": {"url": "data:text/html,<h1>hello</h1>"}, "expect": "hello</h1> [selected]"}]),
+    ],
+)
+def test_browser_servers_work_in_the_locked_container(monkeypatch: pytest.MonkeyPatch, package: str, arguments: list[str], calls: list[dict[str, Any]]) -> None:
+    monkeypatch.setattr(workshop, "vulnerabilities", lambda registry, packages: [])
+    source = acquire._npm(package, None)
+    wanted = {"type": "package", "registry": "npm", "identifier": package, "version": source["version"], "integrity": source["integrity"]}
+    done = workshop.examine("browser", wanted, arguments, NOTHING | {"browser": True}, calls)
+    assert done["passed"], done["runs"]
+
+
+def test_python_code_can_drive_the_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(workshop, "vulnerabilities", lambda registry, packages: [])
+    code = CODE.replace(
+        "return len(text.split())",
+        """import subprocess; return subprocess.run([os.environ["CHROME_PATH"], "--headless", "--dump-dom", "data:text/html,<p>one two three</p>"], capture_output=True, text=True, timeout=60).stdout.count("one two") * 3""",
+    )
+    assert code != CODE and "import os" in code
+    done = workshop.examine("browser", {"type": "custom", "code": code, "requirements": []}, [], NOTHING | {"browser": True}, CALLS)
+    assert done["passed"], done["runs"]
 
 
 def test_signs_in_code_and_tool_text_are_shown() -> None:

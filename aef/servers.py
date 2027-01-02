@@ -51,6 +51,11 @@ def _arguments(arguments: list[str]) -> list[str]:
     return arguments
 
 
+def _permissions(asked: dict[str, Any] | None) -> dict[str, Any]:
+    """A browser is named only when it is wanted, so that earlier signatures stay as they are."""
+    return {key: value for key, value in (asked or NOTHING).items() if key != "browser" or value}
+
+
 class Servers:
     def __init__(self, service: Service) -> None:
         self.service = service
@@ -116,7 +121,7 @@ class Servers:
                     "server": name,
                     "source": source,
                     "evaluation": facts,
-                    "permissions": permissions or NOTHING,
+                    "permissions": _permissions(permissions),
                     "arguments": _arguments(arguments or []),
                     "calls": calls,
                     "reason": _reason(reason),
@@ -141,7 +146,7 @@ class Servers:
         check_name(name)
         check_source(source)
         check_calls(calls)
-        check_permissions(permissions or NOTHING, forbidden(self.service.home))
+        check_permissions(_permissions(permissions), forbidden(self.service.home))
         why = _reason(why_not_existing, "text in why_not_existing")
         with self.service.connect() as conn:
             if not conn.execute("SELECT 1 FROM audit WHERE record->>'action' = 'servers searched' LIMIT 1").fetchone():
@@ -149,7 +154,7 @@ class Servers:
         if any(p["kind"] == "mcp-install" and p["server"] == name and p["status"] in ("proposed", "approved") for p in self.service.proposals()):
             raise ValueError(f"{name} is already the name of a server from outside. Choose another.")
         self.drafts.mkdir(mode=0o700, exist_ok=True)
-        draft = {"server": name, "source": source, "permissions": permissions or NOTHING, "arguments": _arguments(arguments or []), "calls": calls, "install": None, "alternatives": why}
+        draft = {"server": name, "source": source, "permissions": _permissions(permissions), "arguments": _arguments(arguments or []), "calls": calls, "install": None, "alternatives": why}
         (self.drafts / f"{name}.json").write_text(json.dumps(draft, indent=2))
         return {"server": name, "status": "draft", "next": f'test_mcp_server({{"name": "{name}"}})'}
 
