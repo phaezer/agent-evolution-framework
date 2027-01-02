@@ -137,3 +137,12 @@ def test_personal_copilot_skills_are_discovered(tmp_path: Path, monkeypatch) -> 
     skill.write_text("---\nname: writing\ndescription: Draft prose\n---\n", encoding="utf-8")
 
     assert GitHubCopilotChatAdapter(tmp_path).skills() == [{"name": "writing", "description": "Draft prose", "path": str(skill)}]
+
+
+def test_the_demo_leaves_real_chats_alone(make, tmp_path):
+    chats = tmp_path / "copilot-user" / "globalStorage" / "emptyWindowChatSessions"  # Where the fixture says the real ones are.
+    chats.mkdir(parents=True)
+    chat = {"sessionId": "real", "creationDate": 1767225600000, "requests": [{"message": {"text": "A real question"}, "timestamp": 1767225600000}]}
+    (chats / "real.json").write_text(json.dumps(chat))
+    assert GitHubCopilotChatAdapter().parse(chats / "real.json")
+    assert {s["host"] for s in make().overview()["sessions"]} == {"pi"}

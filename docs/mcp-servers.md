@@ -23,8 +23,9 @@ flowchart TD
 3. **Test.** The server is built into a Docker image and its tools are called.
     - No package code runs while the build has network: Python packages install from wheels only, and npm install scripts are off.
     - Every package is checked for known holes, and the server's own code is searched for risky parts.
+    - The test never touches your files or secrets. A server that asks for folders gets empty ones, and secrets are placeholders.
     - If a test call was wrong, the agent may correct it without asking, but only for a server with no network, folders or secrets. The second approval then shows both versions. With any permission, changed calls need a new first signature.
-4. **Second signature.** Covers the image, every tool description, the permissions and the hosts. Any change needs a new signature.
+4. **Second signature.** It covers the image, every tool description, the permissions and the hosts. Any change needs a new signature.
 5. **Use.** Hosts start `aef server run <name>`, never the server itself.
 
 ## What a running server can do
@@ -50,16 +51,16 @@ Images stay in Docker, so that going back works. List them with `docker images '
 
 ## Hosts
 
-- **Pi**: the extension asks for the approved servers at every start and again at each message, so an approval, an update or a removal counts from your next message, without a restart. Nothing is stored in Pi.
-- **Claude Code**: approving runs `claude mcp add` for your user, and revoking runs `claude mcp remove`. Only entries named `aef-...` that belong to this data folder are touched.
-- **OpenCode**: approving adds a `local` entry under `mcp` in `~/.config/opencode/opencode.json` (or `$OPENCODE_CONFIG_DIR/opencode.json`), and revoking takes it out. OpenCode merges that file with `opencode.jsonc`, so AEF never edits `opencode.jsonc` and your comments stay. Only entries named `aef-...` that belong to this data folder are touched. OpenCode reads its settings at start, so an approval counts from its next session.
-- **GitHub Copilot Chat in VS Code**: approving adds a `stdio` entry under `mcpServers` in `$COPILOT_HOME/mcp-config.json` (or `~/.copilot/mcp-config.json`), and revoking removes it. Only entries named `aef-...` that belong to this data folder are touched. Copilot Global configuration is also used by Copilot CLI.
+- **Pi**: the extension asks for the approved servers at every start and again at each message, so an approval, an update or a removal takes effect from your next message, without a restart. Nothing is stored in Pi.
+- **Claude Code**: approving runs `claude mcp add` for your user, and revoking runs `claude mcp remove`. An approval takes effect from its next session. Only entries named `aef-...` that belong to this data folder are touched.
+- **OpenCode**: approving adds a `local` entry under `mcp` in `~/.config/opencode/opencode.json` (or `$OPENCODE_CONFIG_DIR/opencode.json`), and revoking takes it out. OpenCode merges that file with `opencode.jsonc`, so AEF never edits `opencode.jsonc` and your comments stay. Only entries named `aef-...` that belong to this data folder are touched. OpenCode reads its settings at start, so an approval takes effect from its next session.
+- **GitHub Copilot Chat in VS Code**: approving adds a `stdio` entry under `mcpServers` in `$COPILOT_HOME/mcp-config.json` (or `~/.copilot/mcp-config.json`), and revoking removes it. Only entries named `aef-...` that belong to this data folder are touched. Copilot CLI reads the same file, so it gets these servers too. An approval takes effect from the next session.
 
 ## Limits
 
 - Only packages from PyPI and npm that run on this machine. Servers on someone else's machine show up in a search but cannot be installed.
 - A server that needs a browser, a compiler or an install script does not work in the image.
-- No known holes and no warnings do not prove that a server is safe. The checks find known problems and obvious signs.
+- A check without findings does not prove that a server is safe. The checks find only known security holes and obvious warning signs.
 - What a tool answers is not checked. A server with network can return text that tries to steer your agent.
 - A server the agent wrote is always tested without network, even when it asks for it. The page says so.
 - A secret is stored readable in `~/.aef/mcp-secrets.json`. Another program running as you can read it.

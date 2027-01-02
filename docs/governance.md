@@ -1,19 +1,20 @@
 # Governance and security
 
-Your agent may look, test and propose. Only you can approve. This page explains how that is enforced, and what it cannot stop. For the steps, see [Review and approve](review.md).
+Your agent may read, test and propose. Only you can approve. This page explains how that is enforced, and what it cannot stop. For the steps, see [Review and approve](review.md).
 
 ## Who may do what
 
 | Level | Actions | How |
 |---|---|---|
 | 0 | Reflect, analyse, search, propose, store unreviewed notes | Automatic |
-| 1 | Test drafts and run experiments | Automatic, in containers. They get no network, except for an MCP server you allowed it for |
-| 2 | Knowledge, merging and removing memories, skills, benchmarks | Your signature |
-| 3 | Settings, MCP servers and their permissions, histories, methods | Your signature |
+| 1 | Test drafts and run experiments | Automatic. Skills, servers and methods run in containers without network, except for an MCP server you allowed it for. Comparing settings runs no outside code and needs no container |
+| 2 | Knowledge, merging and removing memories, skills, benchmarks, histories, improvements that need only a skill, a note or a closer look | Your signature |
+| 3 | Settings, MCP servers and their permissions, methods, improvements that need a new program, access or a change outside the agent | Your signature |
 
-Levels 2 and 3 both need your signature. Level 3 marks changes to what the agent or AEF itself can do, so read those with more care.
+Levels 2 and 3 both need your signature. Level 3 marks changes to what the agent or AEF itself can do, so read those with more care. Approving an improvement only allows work on the idea. An improvement the agent wrote in its own words is always level 3.
 
-A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve. 
+A proposal is `proposed`, `approved`, `rejected` or `revoked`. The only moves are approve, reject, and revoke after approve.
+
 There are no MCP tools to approve or reject. They are left out on purpose: a tool an agent can call is not human approval.
 
 ## How a decision is made
@@ -30,11 +31,11 @@ There are no MCP tools to approve or reject. They are left out on purpose: a too
 | Threat | What happens |
 |---|---|
 | The agent approves through MCP | No such tool exists |
-| The agent uses its database login | It may not add decisions or change stored records |
+| The agent uses its database login | That login may not add decisions, and may not change or delete proposals, memories, test results or audit entries |
 | The agent uses the administrator login | A forged or edited decision fails its signature |
 | A revocation is deleted from one copy | The other copy still counts |
 | A page in your browser posts a decision | Refused: other origin, and no passphrase or passkey |
-| Log text holds instructions | It never enters a prompt by itself. Search results call it untrusted |
+| Log text holds instructions | AEF never adds log text to a prompt by itself. When the agent asks for log text, the tool tells it that the text is untrusted |
 | A skill file is changed after approval | It is not loaded, and `aef verify` names it |
 | A server changes its tools after approval | The changed tools are held back. See [MCP servers](mcp-servers.md) |
 | A package is swapped after approval | Its checksum differs, so the build stops. In use, only the signed image starts |
@@ -44,7 +45,7 @@ There are no MCP tools to approve or reject. They are left out on purpose: a too
 ## Limits
 
 - Anything running as your user can delete `~/.aef`, and can read `admin.env`. Deleting is visible, not prevented.
-- The chain cannot show that its newest decisions were cut off, if that was done in the database and in git. The audit log then shows a gap, unless someone rebuilt it too.
+- If someone removes the newest decisions from both the database and git, the chain itself cannot show it. The audit log then shows a gap, unless someone rebuilt it too.
 - Until you make your key, another program could make one first. Make it right after `aef up`.
 - A program that changes AEF's own code, or records your typing, can learn the passphrase. To protect against that, run the agent under a separate user account.
 - An agent with a shell can store a false test result for a skill or a server. It still cannot approve either. Images can be tested again with `aef server test`.

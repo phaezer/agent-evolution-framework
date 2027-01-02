@@ -3,8 +3,12 @@
 import asyncio
 import os
 import sys
+from typing import get_args
 
 from mcp import Client, StdioServerParameters
+
+from aef.core.mcp.rules import HOSTS
+from aef.mcp.self_evolution.server import Hosts
 
 EXPECTED = {
     "discover_mcp",
@@ -132,3 +136,7 @@ def test_every_tool_works_and_none_decides(service):
 
     asyncio.run(asyncio.wait_for(session(), 90))
     assert service.verify() == []
+
+
+def test_a_server_can_be_proposed_for_every_host():
+    assert get_args(get_args(get_args(Hosts)[0])[0]) == HOSTS

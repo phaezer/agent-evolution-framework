@@ -23,7 +23,7 @@ The main test files:
 | `tests/test_mcp.py` | Every tool, through a real stdio client |
 | `tests/test_docs.py` | That these pages name every command, tool, setting and variable |
 
-GitHub runs the same checks on every push. See [Releasing](releasing.md).
+GitHub runs the tests, lint and type checks on every pull request and every push to `main`. See [Releasing](releasing.md).
 
 `AEF_OFFLINE=1` skips the one test that needs the search model.
 

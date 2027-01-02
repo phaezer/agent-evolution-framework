@@ -1,6 +1,6 @@
 # Agent Evolution Framework
 
-AEF helps your coding agent stop repeating its mistakes. It reads the session files your agent already writes, finds failures that come back, and suggests a fix with the log lines that prove the problem. You decide what is used.
+AEF helps your coding agent stop repeating its mistakes. It reads the session files your agent already writes, finds failures that come back, and suggests a fix with the log lines that prove the problem. You decide which fixes are used.
 
 [Get started](getting-started.md){ .md-button .md-button--primary }
 
@@ -9,10 +9,12 @@ AEF helps your coding agent stop repeating its mistakes. It reads the session fi
 1. **Your agent works as usual.** Pi, Claude Code, OpenCode and GitHub Copilot Chat in VS Code keep a log of every session.
 2. **AEF reads the logs.** A failure seen in one session is only reported. The same failure in two or more sessions counts as *recurring*.
 3. **A proposal is filed.** It names the problem, the proof and a possible fix. Your agent can also draft a skill or find a tool that solves it.
-4. **You approve or reject.** Your passphrase or fingerprint signs the exact text you read. Without your signature, nothing proposed is used.
-5. **The agent gets the result.** It may be a warning at the start of a task, a skill, a tool or an approved fact. You can revoke an approval at any time.
+4. **You approve or reject.** Your passphrase or passkey signs the exact text you read. Without your signature, no proposed skill, tool, fact or setting is used.
+5. **The agent gets what you approved**: a skill, a tool or a fact. You can revoke an approval at any time.
 
-Your data stays on your computer. Only these things use the internet:
+One thing needs no approval: in Pi, AEF warns the agent about recurring failures at the start of a task that fits. These warnings are fixed sentences that ship with AEF, filled in with at most the name of a program, tool or option. They are marked "not reviewed".
+
+AEF stores your data on your computer. Only these things use the internet:
 
 - The first `aef ingest` downloads a small search model.
 - Docker downloads images, and packages for MCP servers you allow.
@@ -20,13 +22,14 @@ Your data stays on your computer. Only these things use the internet:
 - Skill tests and skill experiments use the model provider you name.
 - What AEF tells your agent goes to your agent's model provider, like everything else the agent reads.
 - An MCP server has network access only if you signed for it.
+- Traces are sent only if you set [`OTEL_EXPORTER_OTLP_ENDPOINT`](configuration.md#environment-variables).
 
 ## Words used here
 
 | Word | Meaning |
 |---|---|
 | Host | The program your agent runs in: Pi, Claude Code, OpenCode or VS Code with GitHub Copilot Chat |
-| Session | One log file of the host. AEF counts one session as one task |
+| Session | One conversation with the agent, as the host recorded it. For Claude Code and OpenCode, work by subagents belongs to the session that started them. AEF counts one session as one task |
 | Signature (of a failure) | A fixed name for a kind of failure, such as `missing-command:pandoc` |
 | Evidence | One recorded failure, with its file and line. Its id starts with `E-` |
 | Proposal | A change that waits for your decision. Its id starts with `P-` |

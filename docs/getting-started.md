@@ -82,7 +82,7 @@ pi install "$(aef extension)"
 
 To try it for one run only, use `pi -e "$(aef extension)"`.
 
-The extension reads the session after every answer, so you no longer need `aef ingest` for Pi. It adds fitting warnings when a task starts, loads the skills and servers you approved, and gives Pi the [MCP tools](mcp-tools.md).
+The extension reads the current session each time the agent finishes its work, so you no longer need `aef ingest` for Pi. When a task starts, it adds warnings about recurring failures that fit the task. It also loads the skills and servers you approved and gives Pi the [MCP tools](mcp-tools.md).
 
 ### Claude Code
 
@@ -92,11 +92,11 @@ The extension reads the session after every answer, so you no longer need `aef i
 claude mcp add --scope user aef -- aef mcp
 ```
 
-MCP servers you approve for Claude Code are added to it by themselves. Approved skills and start-of-task warnings work in Pi only.
+When you approve an MCP server for Claude Code, AEF adds it to Claude Code's settings. It is available from the next session. Approved skills and start-of-task warnings work in Pi only.
 
 ### OpenCode
 
-`aef ingest` reads its sessions, from its database and from the `storage/` folder older versions wrote. To let it use AEF's tools as well, add this to `~/.config/opencode/opencode.json`:
+`aef ingest` reads its sessions, from its database and from the `storage/` folder that older versions wrote. To let it use AEF's tools as well, add this to `~/.config/opencode/opencode.json`:
 
 ```json
 {
@@ -106,7 +106,7 @@ MCP servers you approve for Claude Code are added to it by themselves. Approved 
 }
 ```
 
-MCP servers you approve for OpenCode are added to that same file by themselves, as `aef-<name>`, and count from its next session. AEF never edits `opencode.jsonc`. Approved skills and start-of-task warnings work in Pi only.
+When you approve an MCP server for OpenCode, AEF adds it to that same file as `aef-<name>`. It is available from the next session. AEF never edits `opencode.jsonc`. Approved skills and start-of-task warnings work in Pi only.
 
 ### GitHub Copilot Chat in VS Code
 
@@ -120,7 +120,7 @@ MCP servers you approve for OpenCode are added to that same file by themselves, 
 }
 ```
 
-MCP servers you approve for Copilot Chat are added to the same global file as `aef-<name>`. Copilot Global configuration is also used by Copilot CLI. AEF reads personal skills from `$COPILOT_HOME/skills`; approved skills and start-of-task warnings work in Pi only.
+When you approve an MCP server for Copilot Chat, AEF adds it to that same file as `aef-<name>`. It is available from the next session. Copilot CLI reads this file too, so it gets the same servers. Approved skills and start-of-task warnings work in Pi only.
 
 ### Another MCP client
 
@@ -128,7 +128,9 @@ Start the server with the command `aef` and the argument `mcp`.
 
 ## Type `/aef` in your agent
 
-`/aef ingest` in your agent runs `aef ingest`. Every other command works the same way, and you can ask in plain words: `/aef what keeps failing?`
+`/aef ingest` in your agent runs `aef ingest`. Most other commands work the same way, and you can ask in plain words: `/aef what keeps failing?`
+
+Two groups of commands work only in a terminal of your own: those that ask for your passphrase or a secret (`approve`, `reject`, `revoke`, `key`, `config name=value`, `server secret`), and those that keep running (`tui`, `demo`, `ui serve`, `mcp`, `server run`).
 
 | Agent | Turn it on |
 |---|---|

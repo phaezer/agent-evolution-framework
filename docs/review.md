@@ -1,6 +1,6 @@
 # Review and approve
 
-Nothing proposed is used until you sign it. You can do that on the review page, in a terminal view, or with single commands. All three show the same proposals and make the same kind of signature.
+No proposal takes effect until you sign it. You can do that on the review page, in a terminal view, or with single commands. All three show the same proposals and make the same kind of signature.
 
 | Way | Start it | Sign with |
 |---|---|---|
@@ -8,7 +8,7 @@ Nothing proposed is used until you sign it. You can do that on the review page, 
 | Terminal view | `aef tui` | Passphrase |
 | Commands | `aef proposals`, `aef show <id>`, `aef approve <id>` | Passphrase |
 
-When your agent files a proposal, the review page opens at it by itself. Opening it decides nothing. To turn this off, set [`AEF_BROWSER`](configuration.md#environment-variables) to an empty value.
+When your agent files a proposal, the review page opens at it by itself. For a skill draft, it opens when the test ends. Proposals that AEF files while reading sessions do not open the page. Opening the page decides nothing. To stop it from opening by itself, set [`AEF_BROWSER`](configuration.md#environment-variables) to an empty value.
 
 ## Before you approve
 
@@ -25,8 +25,8 @@ When your agent files a proposal, the review page opens at it by itself. Opening
 | Skill | The exact text is used from the next Pi session |
 | Try an MCP server | The package may be downloaded and tested. The agent cannot use it yet |
 | Use an MCP server | The agent gets its tools, with the permissions shown |
-| Knowledge | The agent is told this fact when it fits a task |
-| Merge or remove memories | The old memories are hidden, not deleted |
+| Knowledge | Pi is told this fact when it fits a task. Other agents find it when they search |
+| Merge or remove memories | The old memories are hidden, not deleted. For a merge, the new statement becomes approved knowledge |
 | Settings | They take effect right away |
 | Benchmark or history | [Experiments](experiments.md) and [methods](methods.md) may be judged on it |
 | Method | It makes one of AEF's own choices from now on |
