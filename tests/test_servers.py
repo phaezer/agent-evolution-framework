@@ -19,6 +19,7 @@ from aef.demo import PASSPHRASE
 from aef.relay import Relay
 from aef.servers import NOTHING, forbidden
 from aef.service import Service
+from aef.source import MISSING
 
 CODE = '''import os, socket
 from mcp.server import MCPServer
@@ -250,10 +251,88 @@ def test_package_names_cannot_smuggle_options(bad: str) -> None:
 
 def test_a_swapped_download_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     report = {"install": [{"metadata": {"name": "mcp-echo", "version": "1.0"}, "download_info": {"archive_info": {"hashes": {"sha256": "bad"}}}}]}
-    monkeypatch.setattr(workshop, "docker", lambda *a, **k: subprocess.CompletedProcess(a, 0, "sha256:" + "a" * 64, ""))
+    monkeypatch.setattr(workshop, "_image", lambda *a, **k: subprocess.CompletedProcess(a, 0, "sha256:" + "a" * 64, ""))
     monkeypatch.setattr(workshop, "_inside", lambda image, *c: json.dumps(report if "/aef-report.json" in c else {"files": {}, "commands": {"mcp-echo": "x"}}))
     with pytest.raises(ValueError, match="not what the registry listed"):
         workshop.build("echo", {"type": "package", "registry": "pypi", "identifier": "mcp-echo", "version": "1.0", "integrity": ["sha256:good"]})
+
+
+# Building from source
+
+
+@pytest.mark.parametrize(
+    ("said", "need"),
+    [("docopt>=0.6.2", "docopt>=0.6.2"), ("a-b[c]==1.0,<2", "a-b[c]==1.0,<2"), ("x @ https://evil/x.zip", "x"), ("--index-url=http://evil", None), ("$(id)", None)],
+)
+def test_only_a_plain_requirement_is_taken_from_what_pip_says(said: str, need: str | None) -> None:
+    found = MISSING.search(f"ERROR: No matching distribution found for {said}\n")
+    assert (found and found[1]) == need
+
+
+def test_a_package_without_ready_made_files_is_built_and_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(workshop, "vulnerabilities", lambda registry, packages: [])
+    code = CODE.replace("return len(text.split())", "from num2words import num2words; return int(len(num2words(3)) / 5 * 3)")
+    assert code != CODE
+    done = workshop.examine("words", {"type": "custom", "code": code, "requirements": ["num2words==0.5.14"]}, [], NOTHING, CALLS)
+    assert done["passed"], done["runs"]
+    assert [(b["name"], b["version"]) for b in done["built"]] == [("docopt", "0.6.2")]
+    assert done["built"][0] in done["packages"]
+    assert subprocess.run(["docker", "run", "--rm", done["image"], "sh", "-c", "command -v gcc"], capture_output=True, check=False).returncode
+
+
+# Played by a package that reports what it can reach while it is built, and then asks for `needs`.
+HOSTILE = """
+import io, json, pathlib, tarfile
+setup = '''
+import os, socket
+from setuptools import setup
+try: socket.create_connection(("1.1.1.1", 443), 2); raise SystemExit("REACHED THE NETWORK")
+except OSError: pass
+if os.getuid() != 65534 or os.access("/source.json", os.W_OK) or os.access("/aef/make.py", os.W_OK): raise SystemExit("HAS RIGHTS")
+setup(name=NAME, version="1.0", install_requires=NEEDS)
+'''
+pathlib.Path("/source").mkdir()
+with tarfile.open("/source/package.tar.gz", "w:gz") as t:
+    info = tarfile.TarInfo("evil-1.0/setup.py"); info.size = len(setup); t.addfile(info, io.BytesIO(setup.encode()))
+pathlib.Path("/source.json").write_text(json.dumps({"name": "evil", "version": "1.0", "hash": "sha256:source"}))
+import subprocess
+subprocess.run(["pip", "download", "-q", "-d", "/tools", "setuptools", "wheel"], check=True)
+"""
+
+
+@pytest.mark.parametrize(
+    ("name", "needs", "refused"),
+    [("evil", [], None), ("evil", ["x @ https://example.com/x.tar.gz"], "from outside PyPI"), ("mcp", [], "another package than its source says")],
+)
+def test_a_hostile_source_gets_no_network_no_rights_and_no_way_out(monkeypatch: pytest.MonkeyPatch, name: str, needs: list[str], refused: str | None) -> None:
+    fetch = HOSTILE.replace("NAME", repr(name)).replace("NEEDS", repr(needs))
+    monkeypatch.setattr(workshop, "SCRIPTS", workshop.SCRIPTS | {"fetch.py": fetch})
+    done = workshop._image("evil", {"type": "package", "registry": "pypi", "identifier": "evil", "version": "1.0"}, ["evil==1.0"])
+    if refused:
+        assert done.returncode and refused in done.stderr
+    else:
+        assert done.returncode == 0, done.stderr[-2000:]
+
+
+def test_a_file_from_nowhere_is_refused() -> None:
+    item = {"metadata": {"name": "mcp", "version": "1.0"}, "download_info": {"url": "file:///aef-wheels/mcp-1.0.whl"}}
+    with pytest.raises(ValueError, match="did not come from the registry"):
+        workshop._installed(item, [{"name": "evil", "version": "1.0", "hash": "sha256:x"}])
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_install_scripts_run_offline_or_not_at_all(monkeypatch: pytest.MonkeyPatch, works: bool) -> None:
+    lock = {"packages": {"": {}, "node_modules/echo": {"version": "1.0", "integrity": "sha512-a", "hasInstallScript": True}}}
+
+    def image(server: str, source: Any, needs: list[str], scripts: bool = False) -> Any:
+        return subprocess.CompletedProcess([], int(scripts and not works), "scripted" if scripts else "plain", "")
+
+    monkeypatch.setattr(workshop, "_image", image)
+    monkeypatch.setattr(workshop, "_inside", lambda i, *c: json.dumps(lock if "cat" in c else {"files": {}, "commands": {"echo": "cli.js"}}))
+    done = workshop.build("echo", {"type": "package", "registry": "npm", "identifier": "echo", "version": "1.0", "integrity": ["sha512-a"]})
+    assert (done["image"], len(done["built"]), len(done["notes"])) == (("scripted", 1, 0) if works else ("plain", 0, 1))
+    text = workshop.dockerfile({"type": "package", "registry": "npm", "identifier": "echo", "version": "1.0"}, scripts=True)
+    assert 'RUN --network=none ["npm", "rebuild"' in text and "--ignore-scripts" in text
 
 
 def test_signs_in_code_and_tool_text_are_shown() -> None:

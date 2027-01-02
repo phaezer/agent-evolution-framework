@@ -237,7 +237,12 @@ class Servers:
             elif not harmless(draft["permissions"]):
                 again = "It cannot be registered yet, and testing again gives the same result. If the calls were wrong, file propose_mcp_installation again with calls that fit the tools and answers shown here. The owner has to approve that, because this server has permissions."
             after = f'propose_mcp_registration({{"name": "{draft["server"]}", "hosts": [...], "reason": "..."}})' if done["passed"] else again
-            return {"status": "finished", **{key: done[key] for key in ("id", "passed", "runs", "vulnerabilities", "inspection", "warnings")}, "tools": [{"name": t["name"], "takes": t.get("inputSchema", {}).get("properties", {})} for t in done["tools"]], "next": after}
+            return {
+                "status": "finished",
+                **{key: done[key] for key in ("id", "passed", "runs", "vulnerabilities", "inspection", "warnings")},
+                "tools": [{"name": t["name"], "takes": t.get("inputSchema", {}).get("properties", {})} for t in done["tools"]],
+                "next": after,
+            }
         failed = self.service.home / "mcp-test.json"
         last = json.loads(failed.read_text()) if failed.exists() else {}
         if last.get("draft") == digest(draft) and last.get("error"):
@@ -307,7 +312,7 @@ class Servers:
                 trust, conn, name, "register", f"{'Update' if current else 'Use'} the server {name}", reason, author,
                 {key: draft[key] for key in ("source", "permissions", "arguments", "install", "alternatives")}
                 | {key: build[key] for key in ("image", "command", "tools", "packages", "vulnerabilities", "inspection", "warnings", "runs", "tested_with_network")}
-                | {"build": build["id"], "hosts": sorted(set(hosts)), "evidence": sorted({e.id for e in rows})}
+                | {"build": build["id"], "built": build.get("built", []), "hosts": sorted(set(hosts)), "evidence": sorted({e.id for e in rows})}
                 | ({"first_calls": first} if first != draft["calls"] else {}),
             )  # fmt: skip
 
@@ -323,7 +328,7 @@ class Servers:
             if old is None or version >= current["server_version"]:
                 raise ValueError(f"{name} has no earlier approved version {version}.")
             keep = ("source", "permissions", "arguments", "install", "alternatives", "image", "command", "tools", "packages", "vulnerabilities", "inspection", "warnings", "runs", "tested_with_network", "build", "hosts", "evidence")
-            return self._file(trust, conn, name, "rollback", f"Go back to version {version} of the server {name}", reason, author, {key: old[key] for key in (*keep, "first_calls") if key in old})
+            return self._file(trust, conn, name, "rollback", f"Go back to version {version} of the server {name}", reason, author, {key: old[key] for key in (*keep, "built", "first_calls") if key in old})
 
     @traced
     def remove(self, name: str, reason: str, author: str = "agent") -> str:

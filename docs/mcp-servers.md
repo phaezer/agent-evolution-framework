@@ -21,7 +21,8 @@ flowchart TD
 1. **Find.** The agent searches the public registry and checks a package: last release, license, repository, dependencies, and known security holes from the [OSV](https://osv.dev) database. Nothing is downloaded. You can do the same with `aef server find` and `aef server check`.
 2. **First signature.** It allows one package, in one exact version with its checksums, to be downloaded and tried.
 3. **Test.** The server is built into a Docker image and its tools are called.
-    - No package code runs while the build has network: Python packages install from wheels only, and npm install scripts are off.
+    - No package code runs while the build has network. Packages are downloaded first. Code that has to run to install them, such as a compiler step or an npm install script, runs afterwards without network and not as root.
+    - The second approval lists the packages that were built this way under **Built on this machine**. The compiler is not in the final image.
     - Every package is checked for known holes, and the server's own code is searched for risky parts.
     - The test never touches your files or secrets. A server that asks for folders gets empty ones, and secrets are placeholders.
     - If a test call was wrong, the agent may correct it without asking, but only for a server with no network, folders or secrets. The second approval then shows both versions. With any permission, changed calls need a new first signature.
@@ -59,7 +60,10 @@ Images stay in Docker, so that going back works. List them with `docker images '
 ## Limits
 
 - Only packages from PyPI and npm that run on this machine. Servers on someone else's machine show up in a search but cannot be installed.
-- A server that needs a browser, a compiler or an install script does not work in the image.
+- A server that needs a browser does not work, because the image has none.
+- Install scripts that download something fail, because they get no network. AEF then installs the npm packages without running any install script, and the approval page shows a warning. The server may still work.
+- A Python package without a ready-made file is built from its source on PyPI, at most 8 per server. This fails if the package needs a system library that the `python:3.12` image lacks, or a build tool that has no ready-made file.
+- While packages are built, Docker's own limits apply, not the 1 GB of memory that a running server gets. A build may take up to 15 minutes.
 - A check without findings does not prove that a server is safe. The checks find only known security holes and obvious warning signs.
 - What a tool answers is not checked. A server with network can return text that tries to steer your agent.
 - A server the agent wrote is always tested without network, even when it asks for it. The page says so.

@@ -98,7 +98,7 @@ def _pypi(name: str, version: str | None) -> dict[str, Any]:
     licenses = [c.split(" :: ")[-1] for c in info.get("classifiers") or [] if c.startswith("License ::")]
     return {
         "version": info["version"],
-        "integrity": sorted(f"sha256:{f['digests']['sha256']}" for f in wheels),
+        "integrity": sorted(f"sha256:{f['digests']['sha256']}" for f in files),
         "released": min((f["upload_time_iso_8601"] for f in files), default=""),
         "license": plain(info.get("license_expression") or ", ".join(licenses) or str(info.get("license") or "").split("\n")[0], 80),
         "links": links,
@@ -168,7 +168,7 @@ def evaluate(registry: str, identifier: str, version: str | None = None) -> dict
     elif (repository.get("stars") or 0) < 50:
         concerns.append("few people follow the repository")
     if facts["needs_build"]:
-        concerns.append("it has to run code while it installs, which is not allowed here, so it may not work")
+        concerns.append("it runs code while it installs. That code gets no network here, so it may not work")
     return {
         "source": {"type": "package", "registry": registry, "identifier": identifier, "version": facts["version"], "integrity": facts["integrity"]},
         "released": facts["released"][:10],

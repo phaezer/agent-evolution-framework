@@ -20,10 +20,14 @@ from typing import Any
 from aef.acquire import plain, vulnerabilities
 from aef.core.mcp.rules import hidden
 from aef.core.redact import redact
+from aef.source import FAILED, MAX_SOURCES, MISSING, SCRIPTS, node_stages, python_stages
 from aef.trial import LIMITS
 
 PYTHON = os.environ.get("AEF_TRIAL_IMAGE", "python:3.12-slim")
 NODE = os.environ.get("AEF_NODE_IMAGE", "node:22-slim")
+# The full images have a compiler. An image of your own has to bring its own, so that what is compiled fits it.
+PYTHON_COMPILER = "python:3.12" if PYTHON == "python:3.12-slim" else PYTHON
+NODE_COMPILER = "node:22" if NODE == "node:22-slim" else NODE
 SITE = "/usr/local/lib/python3.12/site-packages"
 # One protocol version for tests and for use, so a tool looks the same in both.
 PROTOCOL = "2025-06-18"
@@ -70,15 +74,41 @@ def image_exists(image: str) -> bool:
     return docker("image", "inspect", image).returncode == 0
 
 
-def dockerfile(source: dict[str, Any]) -> str:
-    """Packages are unpacked, never run, while the network is on: wheels only for Python, no install scripts for Node."""
+def dockerfile(source: dict[str, Any], sources: int = 0, scripts: bool = False) -> str:
+    """No code of a package runs while the network is on. `sources` Python packages are built first, and `scripts` runs the install scripts of npm packages."""
+    if source["type"] == "package" and source["registry"] == "npm":
+        install = ["npm", "install", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--save-exact", f"{source['identifier']}@{source['version']}"]
+        fetch = f'WORKDIR /app\nRUN ["npm", "init", "-y"]\nRUN {json.dumps(install)}\n'
+        return node_stages(NODE_COMPILER, NODE, fetch) if scripts else f"FROM {NODE}\n{fetch}"
     if source["type"] == "custom":
         needs = source["requirements"] if any(r.lower().startswith(("mcp=", "mcp[")) for r in source["requirements"]) else ["mcp", *source["requirements"]]
-        return f"FROM {PYTHON}\nRUN {json.dumps([*PIP, *needs])}\nCOPY server.py /app/server.py\n"
-    if source["registry"] == "pypi":
-        return f"FROM {PYTHON}\nRUN {json.dumps([*PIP, source['identifier'] + '==' + source['version']])}\n"
-    install = ["npm", "install", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--save-exact", f"{source['identifier']}@{source['version']}"]
-    return f'FROM {NODE}\nWORKDIR /app\nRUN ["npm", "init", "-y"]\nRUN {json.dumps(install)}\n'
+    else:
+        needs = [source["identifier"] + "==" + source["version"]]
+    before, wheels = python_stages(PYTHON_COMPILER, sources)
+    install = [*PIP, *(["--find-links", "/aef-wheels"] if sources else []), *needs]
+    return f"{before}FROM {PYTHON}\n{wheels}RUN {json.dumps(install)}\n" + ("COPY server.py /app/server.py\n" if source["type"] == "custom" else "")
+
+
+def _image(server: str, source: dict[str, Any], needs: list[str], scripts: bool = False) -> subprocess.CompletedProcess[str]:
+    files = {"Dockerfile": dockerfile(source, len(needs), scripts)}
+    if needs:
+        files |= SCRIPTS | {f"need{n}.txt": need for n, need in enumerate(needs)}
+    if source["type"] == "custom":
+        files["server.py"] = source["code"]
+    with tempfile.TemporaryDirectory(prefix="aef-build-") as folder:
+        for name, text in files.items():
+            (Path(folder) / name).write_text(text)
+            (Path(folder) / name).chmod(0o644)
+        # Not -q, which leaves out what the failed step said.
+        done = docker("build", "--progress=plain", "--iidfile", str(Path(folder) / "image"), "-t", f"aef-mcp-{server}:{secrets.token_hex(6)}", folder, timeout=900)
+        return subprocess.CompletedProcess(done.args, done.returncode, (Path(folder) / "image").read_text() if done.returncode == 0 else "", done.stderr)
+
+
+def _made(done: subprocess.CompletedProcess[str]) -> str:
+    if done.returncode:
+        said = "\n".join(re.findall(r"^#\d+ \d+\.\d+ (.+)$", done.stderr, re.MULTILINE)) or done.stderr.strip()
+        raise ValueError(f"The server could not be built: {redact(said)[-600:]}")
+    return done.stdout.strip()
 
 
 def _inside(image: str, *command: str) -> str:
@@ -92,30 +122,53 @@ def _same(a: str, b: str) -> bool:
     return re.sub(r"[-_.]+", "-", a).lower() == re.sub(r"[-_.]+", "-", b).lower()
 
 
-def build(server: str, source: dict[str, Any]) -> dict[str, Any]:
-    """Returns the image, the command that starts it, every package in it, and the server's own source files."""
-    with tempfile.TemporaryDirectory(prefix="aef-build-") as folder:
-        (Path(folder) / "Dockerfile").write_text(dockerfile(source))
-        if source["type"] == "custom":
-            (Path(folder) / "server.py").write_text(source["code"])
-            (Path(folder) / "server.py").chmod(0o644)
-        made = docker("build", "-q", "-t", f"aef-mcp-{server}:{secrets.token_hex(6)}", folder, timeout=900)
-    if made.returncode:
-        raise ValueError(f"The server could not be built: {redact(made.stderr.strip())[-600:]}")
-    image = made.stdout.strip()
+def _scripted(lock: dict[str, Any]) -> list[dict[str, str]]:
+    return [{"name": path.split("node_modules/")[-1], "version": p["version"], "hash": p.get("integrity", "")} for path, p in lock["packages"].items() if path and p.get("version") and p.get("hasInstallScript")]
+
+
+def _installed(item: dict[str, Any], built: list[dict[str, str]]) -> dict[str, str]:
+    """A package from pip's report. One that was built here carries the checksum of its source, not of the file made from it."""
+    name, version = item["metadata"]["name"], item["metadata"]["version"]
+    if item["download_info"].get("url", "").startswith("file:"):
+        if source := next((b for b in built if _same(b["name"], name) and b["version"] == version), None):
+            return source
+        raise ValueError(f"{plain(name, 80)} {plain(version, 60)} did not come from the registry. Do not use it.")
+    return {"name": name, "version": version, "hash": "sha256:" + item["download_info"].get("archive_info", {}).get("hashes", {}).get("sha256", "")}
+
+
+def build(server: str, source: dict[str, Any], say: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
+    """Returns the image, the command that starts it, every package in it, those built here, and the server's own source files."""
+    built: list[dict[str, str]] = []
+    notes: list[str] = []
     if source["type"] == "package" and source["registry"] == "npm":
+        image = _made(_image(server, source, []))
         lock = json.loads(_inside(image, "cat", "/app/package-lock.json"))
+        if scripted := _scripted(lock):
+            say(f"Running the install scripts of {len(scripted)} packages without network")
+            done = _image(server, source, [], scripts=True)
+            if done.returncode:
+                notes.append(f"Install scripts did not work without network, so none ran: {plain(', '.join(p['name'] for p in scripted), 200)}.")
+            else:
+                image, built = _made(done), scripted
+                lock = json.loads(_inside(image, "cat", "/app/package-lock.json"))
         packages = [{"name": path.split("node_modules/")[-1], "version": p["version"], "hash": p.get("integrity", "")} for path, p in lock["packages"].items() if path and p.get("version")]
         own = f"/app/node_modules/{source['identifier']}"
         read = json.loads(_inside(image, "node", "-e", READ_NODE, own))
     else:
+        needs: list[str] = []
+        while (done := _image(server, source, needs)).returncode:
+            missing = MISSING.search(done.stderr)
+            if FAILED in done.stderr or not missing or missing[1] in needs or len(needs) == MAX_SOURCES:
+                break
+            needs.append(missing[1])
+            say(f"Building {missing[1]} from source without network")
+        image = _made(done)
+        built = [json.loads(_inside(image, "cat", f"/aef-sources/{n}.json")) for n in range(len(needs))]
         report = json.loads(_inside(image, "cat", "/aef-report.json"))
-        packages = [
-            {"name": i["metadata"]["name"], "version": i["metadata"]["version"], "hash": "sha256:" + i["download_info"].get("archive_info", {}).get("hashes", {}).get("sha256", "")}
-            for i in report["install"]
-        ]
+        packages = [_installed(i, built) for i in report["install"]]
+        built = [b for b in built if b in packages]
         if source["type"] == "custom":
-            return {"image": image, "command": ["python", "/app/server.py"], "packages": packages, "files": {"server.py": source["code"]}}
+            return {"image": image, "command": ["python", "/app/server.py"], "packages": packages, "built": built, "notes": notes, "files": {"server.py": source["code"]}}
         own = ""
         read = json.loads(_inside(image, "python", "-I", "-S", "-c", READ_PYTHON, source["identifier"], SITE))
     main = next((p for p in packages if _same(p["name"], source["identifier"])), None)
@@ -129,7 +182,7 @@ def build(server: str, source: dict[str, Any]) -> dict[str, Any]:
     if own and ".." in PurePosixPath(commands[name]).parts:
         raise ValueError("The package starts a file outside its own folder.")
     command = ["node", str(PurePosixPath(own) / commands[name])] if own else [name]
-    return {"image": image, "command": command, "packages": packages, "files": read["files"]}
+    return {"image": image, "command": command, "packages": packages, "built": built, "notes": notes, "files": read["files"]}
 
 
 def inspect(files: dict[str, str]) -> list[dict[str, Any]]:
@@ -253,7 +306,7 @@ def answer_text(result: dict[str, Any]) -> str:
 def examine(server: str, source: dict[str, Any], arguments: list[str], permissions: dict[str, Any], calls: list[dict[str, Any]], say: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
     """Build, scan, inspect and try one server."""
     say("Building")
-    made = build(server, source)
+    made = build(server, source, say)
     say(f"Checking {len(made['packages'])} packages for known holes")
     registry = source.get("registry", "pypi")
     holes = vulnerabilities(registry, [(p["name"], p["version"]) for p in made["packages"]])
@@ -276,10 +329,11 @@ def examine(server: str, source: dict[str, Any], arguments: list[str], permissio
         "image": made["image"],
         "command": made["command"],
         "packages": made["packages"],
+        "built": made["built"],
         "vulnerabilities": holes,
         "inspection": inspect(made["files"]),
         "tools": tools,
-        "warnings": warnings(tools),
+        "warnings": made["notes"] + warnings(tools),
         "runs": runs,
         "passed": all(r["passed"] for r in runs),
     }
