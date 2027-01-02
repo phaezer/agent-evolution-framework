@@ -32,7 +32,7 @@ flowchart LR
 | Evaluation | `aef/core/evaluation` | Measure sessions, judge experiments by fixed rules, replay settings |
 | Governance | `aef/core/governance` | Owner key, signed decisions, allowed moves |
 | Service | `aef/service.py`, `aef/skills.py` | The one entry point for every surface. It checks signatures and reads and writes the stored data. Skills, MCP servers, experiments and methods are parts of it |
-| MCP servers | `aef/acquire.py`, `aef/workshop.py`, `aef/servers.py`, `aef/relay.py` | Find, build and test, sign, and stand guard while one runs |
+| MCP servers | `aef/acquire.py`, `aef/workshop.py`, `aef/source.py`, `aef/servers.py`, `aef/relay.py` | Find, build and test, sign, and stand guard while one runs |
 | Methods | `aef/core/meta`, `aef/methods.py`, `aef/runner.py` | Questions from past sessions, judging, and running replaceable choices in containers |
 | Experiments | `aef/experiments.py` | Run, archive and promote candidates |
 | Database | `aef/database.py`, `aef/container.py` | Logins, tables and permissions, and the Docker container |

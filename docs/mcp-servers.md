@@ -65,6 +65,7 @@ Images stay in Docker, so that going back works. List them with `docker images '
 - Only packages from PyPI and npm that run on this machine. Servers on someone else's machine show up in a search but cannot be installed.
 - The only browser is Chromium, without a window. A server that has a headless option needs it in its start arguments, such as `--headless` for `chrome-devtools-mcp`. A server that accepts only its own downloaded browser does not work.
 - A browser starts empty each time. It has none of your logins.
+- Files that a server saves, such as Playwright's page snapshots and screenshots, stay in the container, unless the server saves them in a folder that you let it change. Your agent cannot open a link to such a file. With `@playwright/mcp`, `browser_snapshot` returns the page's content in the answer itself.
 - Install scripts that download something fail, because they get no network. AEF then installs the npm packages without running any install script, and the approval page shows a warning. The server may still work.
 - A Python package without a ready-made file is built from its source on PyPI, at most 8 per server. This fails if the package needs a system library that the `python:3.12` image lacks, or a build tool that has no ready-made file.
 - While packages are built, Docker's own limits apply, not the memory limit that a running server gets. A build may take up to 15 minutes.

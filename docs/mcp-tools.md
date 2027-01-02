@@ -66,6 +66,8 @@ The review page calls these proposals ideas. Failures [only you can fix](review.
 | `propose_mcp_registration` | `name`, `reason`, `hosts` (`pi`, `claude-code`, `opencode`, `github-copilot-chat`), `evidence?` | Files a proposal |
 | `remove_mcp` | `name`, `reason` | Files a proposal |
 
+`permissions` is an object with any of `network` (true or false), `browser` (true or false), `folders` (a list of `{path, write}`) and `secrets` (a list of names). What is left out is not given. See [What a running server can do](mcp-servers.md#what-a-running-server-can-do).
+
 ## Experiments and methods
 
 | Tool | Input | What it returns or does |
